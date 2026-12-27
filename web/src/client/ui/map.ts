@@ -27,7 +27,13 @@ function initials(name: string): string {
   return (parts.length > 1 ? parts[0]![0]! + parts[1]![0]! : name.slice(0, 2)).toUpperCase();
 }
 
-export function renderMap(view: View | undefined, mySeat: string | undefined): Element {
+export interface Pick {
+  label: string;
+  cells: [number, number][];
+  onPick(x: number, y: number): void;
+}
+
+export function renderMap(view: View | undefined, mySeat: string | undefined, pick?: Pick): Element {
   const map = view?.map;
   if (!view || !map) return h("div", { class: "map-empty" }, "No map in this scene.");
   const w = map.width * CELL;
@@ -61,6 +67,39 @@ export function renderMap(view: View | undefined, mySeat: string | undefined): E
   const tokens = s("g", { class: "tokens" });
   for (const t of view.tokens) tokens.append(renderToken(t, t.id === current, t.seat !== undefined && t.seat === mySeat));
   svg.append(tokens);
+  if (pick) {
+    const layer = s("g", { class: "pick" });
+    for (const [x, y] of pick.cells) {
+      if (x >= map.width || y >= map.height) continue;
+      const choose = () => pick.onPick(x, y);
+      layer.append(
+        s(
+          "rect",
+          {
+            x: x * CELL + 1,
+            y: y * CELL + 1,
+            width: CELL - 2,
+            height: CELL - 2,
+            class: "pickable",
+            role: "button",
+            tabindex: 0,
+            "aria-label": `${pick.label}: square ${x}, ${y}`,
+            "data-cell": `${x},${y}`,
+            onclick: choose,
+            onkeydown: (ev: Event) => {
+              const k = (ev as KeyboardEvent).key;
+              if (k === "Enter" || k === " ") {
+                ev.preventDefault();
+                choose();
+              }
+            },
+          },
+          s("title", {}, `${pick.label} here`),
+        ),
+      );
+    }
+    svg.append(layer);
+  }
   return h("div", { class: "map-wrap" }, svg);
 }
 

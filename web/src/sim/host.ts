@@ -179,7 +179,7 @@ export class DemoHost {
       for (const c of this.conns.keys()) if (this.conns.get(c)) this.to(c, line);
       return;
     }
-    if (msg.t === "answer") this.onAnswer(player, msg.promptId, msg.choice, msg.text);
+    if (msg.t === "answer") this.onAnswer(player, msg.promptId, msg.choice, msg.text, msg.cell);
   }
 
   private onHello(conn: string, msg: Extract<PlayerMessage, { t: "hello" }>): void {
@@ -303,6 +303,7 @@ export class DemoHost {
     const player = [...this.players.values()].find((p) => p.seat === seat.id);
     if (!player) return this.endTurn(`${seat.hero} holds their ground.`);
     if (!player.conn || this.openPrompt?.seat === seat.id) return;
+    const token = this.tokens.find((t) => t.id === seat.tokenId)!;
     const id = `q${randomUUID().slice(0, 8)}`;
     this.openPrompt = { id, seat: seat.id };
     this.to(player.conn, {
@@ -311,8 +312,7 @@ export class DemoHost {
       title: `${seat.hero}'s turn`,
       text: "Pick what to do. This demo offers a few moves; the real host lists every legal action.",
       choices: [
-        { id: "north", label: "Move 5 ft north" },
-        { id: "east", label: "Move 5 ft east" },
+        { id: "move", label: "Move", detail: "Up to 10 ft in this demo", cells: this.nearbyOpen(token) },
         { id: "attack", label: "Attack the hobgoblin", detail: "Demo roll: d20 + 5 against AC 18" },
         { id: "wait", label: "End turn" },
       ],
@@ -320,7 +320,22 @@ export class DemoHost {
     });
   }
 
-  private onAnswer(player: Player, promptId: string, choice?: string, text?: string): void {
+  /** Open squares within two steps of a token that nobody stands on. */
+  private nearbyOpen(token: TokenView): [number, number][] {
+    const out: [number, number][] = [];
+    for (let dy = -2; dy <= 2; dy++) {
+      for (let dx = -2; dx <= 2; dx++) {
+        const x = token.x + dx;
+        const y = token.y + dy;
+        if ((dx === 0 && dy === 0) || MAP_ROWS[y]?.[x] !== "." && MAP_ROWS[y]?.[x] !== ",") continue;
+        if (this.tokens.some((t) => x >= t.x && x < t.x + t.size && y >= t.y && y < t.y + t.size)) continue;
+        out.push([x, y]);
+      }
+    }
+    return out;
+  }
+
+  private onAnswer(player: Player, promptId: string, choice?: string, text?: string, cell?: [number, number]): void {
     if (!this.openPrompt || this.openPrompt.id !== promptId || this.openPrompt.seat !== player.seat || !player.conn) return;
     const seat = SEATS.find((s) => s.id === player.seat)!;
     const token = this.tokens.find((t) => t.id === seat.tokenId)!;
@@ -331,12 +346,16 @@ export class DemoHost {
       return this.endTurn(`The DM considers ${seat.hero}'s idea.`);
     }
     switch (choice) {
-      case "north":
-        token.y = Math.max(1, token.y - 1);
-        return this.endTurn(`${seat.hero} moves north.`);
-      case "east":
-        token.x = Math.min(10, token.x + 1);
-        return this.endTurn(`${seat.hero} moves east.`);
+      case "move": {
+        const ok = cell && this.nearbyOpen(token).some(([x, y]) => x === cell[0] && y === cell[1]);
+        if (!ok) {
+          this.say("system", `${seat.hero} can't move there.`);
+          return this.endTurn();
+        }
+        token.x = cell[0];
+        token.y = cell[1];
+        return this.endTurn(`${seat.hero} moves.`);
+      }
       case "attack": {
         const d = this.roll(20);
         const total = d + 5;

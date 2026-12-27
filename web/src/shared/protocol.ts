@@ -48,11 +48,16 @@ export const Hello = z
   })
   .refine((h) => h.pin !== undefined || h.resume !== undefined, { message: "Send a PIN or a resume token" });
 
+/** A map square as [x, y]. */
+export const CellRef = z.tuple([z.number().int().min(0).max(199), z.number().int().min(0).max(199)]);
+
 export const Answer = z.object({
   t: z.literal("answer"),
   promptId: id,
   /** One of the prompt's choice ids. */
   choice: id.optional(),
+  /** The square picked, for a choice that lists `cells`. */
+  cell: CellRef.optional(),
   /** Free text, only where the prompt allows it. */
   text: text(2000).optional(),
 });
@@ -182,6 +187,8 @@ export const Choice = z.object({
   id,
   label: text(120),
   detail: text(500).optional(),
+  /** Set when this choice needs a square, such as a move or an area spell: the squares allowed. */
+  cells: z.array(CellRef).max(4000).optional(),
 });
 
 export const Prompt = z.object({

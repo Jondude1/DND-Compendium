@@ -48,6 +48,8 @@ export class App {
   private conn?: TableConnection;
   private invite?: Invite;
   private tab: "log" | "sheet" | "chat" = "log";
+  /** Set while the player is picking a square for a choice. */
+  private picking?: { promptId: string; choice: string; label: string; cells: [number, number][] };
   private rendered: Partial<Record<string, unknown>> = {};
   private el!: {
     status: HTMLElement;
@@ -238,9 +240,27 @@ export class App {
     this.el.status.textContent = this.statusText();
     this.el.status.className = `status ${st.link === "open" && st.host !== "offline" ? "ok" : "warn"}`;
 
-    this.once("map", st.view, () => {
+    if (this.picking && !st.prompts.some((p) => p.id === this.picking!.promptId)) this.picking = undefined;
+    const pick = this.picking;
+    this.once("map", pick ? `${st.view?.rev}:${pick.promptId}:${pick.choice}` : st.view, () => {
       clear(this.el.map);
-      this.el.map.append(renderMap(st.view, st.you?.seat?.id));
+      if (pick) {
+        this.el.map.append(
+          h(
+            "div",
+            { class: "pick-bar", role: "status" },
+            `Tap a highlighted square: ${pick.label}`,
+            h("button", { type: "button", onclick: () => this.cancelPick() }, "Cancel"),
+          ),
+        );
+      }
+      this.el.map.append(
+        renderMap(
+          st.view,
+          st.you?.seat?.id,
+          pick && { label: pick.label, cells: pick.cells, onPick: (x, y) => this.answer(pick.promptId, { choice: pick.choice, cell: [x, y] }) },
+        ),
+      );
     });
     this.once("turn", st.view, () => {
       clear(this.el.turn);
@@ -252,7 +272,7 @@ export class App {
       for (const p of st.prompts) {
         this.el.prompts.append(
           renderPrompt(p, {
-            choose: (id, choice) => this.answer(id, { choice }),
+            choose: (id, choice, cells) => (cells ? this.startPick(id, choice, cells) : this.answer(id, { choice })),
             freeText: (id, text) => this.answer(id, { text }),
           }),
         );
@@ -268,8 +288,22 @@ export class App {
     });
   }
 
-  private answer(promptId: string, a: { choice?: string; text?: string }): void {
-    if (this.conn?.send({ t: "answer", promptId, ...a })) this.dispatch({ type: "answered", promptId }, this.state.you?.name ?? "");
+  private startPick(promptId: string, choice: string, cells: [number, number][]): void {
+    const label = this.state.prompts.find((p) => p.id === promptId)?.choices.find((c) => c.id === choice)?.label ?? "Pick a square";
+    this.picking = { promptId, choice, label, cells };
+    this.renderTable();
+  }
+
+  private cancelPick(): void {
+    this.picking = undefined;
+    this.renderTable();
+  }
+
+  private answer(promptId: string, a: { choice?: string; cell?: [number, number]; text?: string }): void {
+    if (this.conn?.send({ t: "answer", promptId, ...a })) {
+      this.picking = undefined;
+      this.dispatch({ type: "answered", promptId }, this.state.you?.name ?? "");
+    }
   }
 
   private statusText(): string {

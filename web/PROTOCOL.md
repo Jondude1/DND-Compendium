@@ -77,13 +77,13 @@ The website stores only the name and resume token, never the PIN.
 | --- | --- |
 | `view` | Whenever what this player can see changes. `rev` only rises; older views are ignored. Carries the scene, the map (terrain legend from `rules`, plus `?` for unseen squares), tokens, turn order and the newest 200 log lines. |
 | `sheet` | Their hero changed: HP, slots, features, items (magic and attuned), spells, level and XP. |
-| `prompt` | It's their choice: a turn, a reaction, a save or a stunt. Lists the legal choices; `freeText` allows "try something". `deadline` says when the host picks for them. |
+| `prompt` | It's their choice: a turn, a reaction, a save or a stunt. Lists the legal choices; a choice with `cells` (a move, an area spell) needs a square from that list. `freeText` allows "try something". `deadline` says when the host picks for them. |
 | `promptDone` | The prompt is settled (answered, timed out or no longer valid). |
 | `chat`, `notice`, `bye`, `pong` | Table chat, a heads-up, the host ending the session, keep-alive reply. |
 
 | Player to host | When |
 | --- | --- |
-| `answer` | `{ promptId, choice }` or `{ promptId, text }` where the prompt allows it. |
+| `answer` | `{ promptId, choice }`, with `cell: [x, y]` for a choice that lists `cells`, or `{ promptId, text }` where the prompt allows it. |
 | `chat` | `ooc: true` is table talk; `false` is in-character speech the DM (or AI DM) hears. |
 | `ping` | Every 25 seconds, to keep the connection open. |
 
@@ -92,7 +92,8 @@ The website stores only the name and resume token, never the PIN.
 The website and relay can't be trusted to enforce the game, so the host:
 
 - Accepts an `answer` only for a prompt it sent to that player's seat that is still open, and only
-  a choice it listed (or free text where it allowed it). A wrong pick is asked for again, as the
+  a choice it listed, with a square from that choice's `cells` where it has them (or free text where
+  it allowed it). A wrong pick is asked for again, as the
   design says, then built-in tactics choose.
 - Sends each player a view built for their hero: no unseen squares or tokens, no hidden HP or
   rolls they couldn't know.

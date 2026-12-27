@@ -4,7 +4,7 @@ import type { ChatLine } from "../store.js";
 import { h } from "./dom.js";
 
 export interface PromptHandlers {
-  choose(promptId: string, choice: string): void;
+  choose(promptId: string, choice: string, cells?: [number, number][]): void;
   freeText(promptId: string, text: string): void;
 }
 
@@ -20,7 +20,7 @@ export function renderPrompt(p: Prompt, on: PromptHandlers, now: () => number = 
     list.append(
       h(
         "button",
-        { type: "button", class: "choice", "data-choice": c.id, onclick: () => on.choose(p.id, c.id) },
+        { type: "button", class: `choice${c.cells ? " needs-square" : ""}`, "data-choice": c.id, onclick: () => on.choose(p.id, c.id, c.cells) },
         h("span", { class: "label" }, c.label),
         c.detail ? h("span", { class: "detail" }, c.detail) : null,
       ),

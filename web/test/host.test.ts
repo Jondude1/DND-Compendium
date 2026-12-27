@@ -122,3 +122,17 @@ describe("demo host through the relay", () => {
     expect(await a.until((m) => m.t === "chat")).toMatchObject({ from: "Sam", text: "Hi all", ooc: true });
   });
 });
+
+describe("demo host moves", () => {
+  it("offers squares for a move and takes only one of them", async () => {
+    const { url, room } = await table();
+    const p = await join(url, room, { name: "Jess", pin: "4321" });
+    const prompt = await p.until((m) => m.t === "prompt");
+    const move = prompt.choices.find((c: any) => c.id === "move");
+    expect(move.cells.length).toBeGreaterThan(0);
+    const [x, y] = move.cells[0];
+    p.send({ t: "answer", promptId: prompt.id, choice: "move", cell: [x, y] });
+    const view = await p.until((m) => m.t === "view" && m.tokens.find((t: any) => t.id === "aldric").x === x);
+    expect(view.tokens.find((t: any) => t.id === "aldric").y).toBe(y);
+  });
+});

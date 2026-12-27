@@ -216,3 +216,34 @@ describe("update check", () => {
     expect(found).toEqual(["t2"]);
   });
 });
+
+describe("picking a square", () => {
+  it("highlights the allowed squares and sends the one tapped", () => {
+    start();
+    submitJoin("Jess", "4321");
+    sockets[0]!.open();
+    sockets[0]!.push(welcome);
+    sockets[0]!.push(view);
+    sockets[0]!.push({ t: "prompt", id: "q3", title: "Turn", choices: [{ id: "move", label: "Move", cells: [[1, 0], [0, 1]] }] });
+    (root.querySelector('[data-choice="move"]') as HTMLButtonElement).click();
+    expect(root.querySelector(".pick-bar")!.textContent).toContain("Move");
+    const squares = root.querySelectorAll(".pickable");
+    expect(squares).toHaveLength(2);
+    (root.querySelector('[data-cell="0,1"]') as SVGElement).dispatchEvent(new Event("click"));
+    expect(sockets[0]!.sent.at(-1)).toEqual({ t: "answer", promptId: "q3", choice: "move", cell: [0, 1] });
+    expect(root.querySelector(".pickable")).toBeNull();
+  });
+
+  it("can be cancelled without answering", () => {
+    start();
+    submitJoin("Jess", "4321");
+    sockets[0]!.open();
+    sockets[0]!.push(welcome);
+    sockets[0]!.push(view);
+    sockets[0]!.push({ t: "prompt", id: "q4", title: "Turn", choices: [{ id: "move", label: "Move", cells: [[1, 0]] }] });
+    (root.querySelector('[data-choice="move"]') as HTMLButtonElement).click();
+    (root.querySelector(".pick-bar button") as HTMLButtonElement).click();
+    expect(root.querySelector(".pickable")).toBeNull();
+    expect(sockets[0]!.sent.filter((m) => m.t === "answer")).toHaveLength(0);
+  });
+});

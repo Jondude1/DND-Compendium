@@ -132,3 +132,8 @@ input:focus-visible { border-color: var(--accent); outline: none; }
   .table { grid-template-columns: 1fr; grid-template-rows: auto auto 1fr; grid-template-areas: "head" "board" "side"; height: auto; min-height: 100vh; }
   .table aside { border-left: 0; border-top: 1px solid var(--line); min-height: 60vh; }
 }
+
+.pickable { fill: #d0a85c33; stroke: var(--accent); stroke-width: 1.5; cursor: pointer; }
+.pickable:hover, .pickable:focus-visible { fill: #d0a85c88; outline: none; }
+.pick-bar { display: flex; gap: 1rem; align-items: center; justify-content: space-between; padding: 0.5rem 0.75rem; margin-bottom: 0.5rem; border: 1px solid var(--accent); border-radius: 8px; color: var(--accent); }
+.choice.needs-square .label::after { content: " · pick a square"; color: var(--muted); font-size: 0.85rem; }
