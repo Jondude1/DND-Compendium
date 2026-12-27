@@ -14,7 +14,7 @@ if a part is already claimed, pick another or ask Jon.
 | Android app, Gradle wrapper for it, release workflow, updater | `app/` | open | | |
 | AI seats: briefings, model connections, AI DM | `seats/` | open | | |
 | Group play host | `host/` | open | | |
-| Player website | `web/` | open | | |
+| Player website (and the relay it runs on) | `web/` | Claude (Duet thread) | `group-play-web` | In progress |
 
 The order and the reasons are in `docs/superpowers/specs`.
 
