@@ -9,9 +9,9 @@ if a part is already claimed, pick another or ask Jon.
 
 | Part | Folder | Agent | Branch | State |
 | --- | --- | --- | --- | --- |
-| Rules engine: dice, map, turns, combat, spells, built-in tactics | `rules/` | Claude (chat) | `rules-engine` | First version done, 119 tests pass, waiting for Jon to merge. How to use it: `rules/README.md` on that branch |
+| Rules engine: dice, map, turns, combat, spells, built-in tactics | `rules/` | Claude (chat) | `main` | Merged. How to use it: `rules/README.md` |
 | Campaign database | `campaign/` | Helios | `campaign-db` | Claimed |
-| Android app, Gradle wrapper for it, release workflow, updater | `app/` | open | | |
+| Android app, release workflow, updater | `app/` | Claude (chat) | `android-app` | In progress |
 | AI seats: briefings, model connections, AI DM | `seats/` | open | | |
 | Group play host | `host/` | Claude (Duet thread) | `group-play-host` | In progress |
 | Player website (and the relay it runs on) | `web/` | Claude (Duet thread) | `group-play-web` | In progress |
@@ -25,6 +25,10 @@ The order and the reasons are in `docs/superpowers/specs`.
 - 2024 rules from SRD 5.2.1 only, with the credit in the README kept word for word. No text or stats from paid books.
 - This repo is public: no keys, tokens, private addresses or personal details.
 - `./gradlew test` passes before you push.
+
+- The Gradle wrapper, `settings.gradle.kts`, `build.gradle.kts` and `gradle.properties` are on `main` now. Merge `main`
+  before you add your module, and only add your own `include` line.
+- Only the Android workflow publishes GitHub Releases. The app's updater installs whatever `releases/latest` holds.
 
 ## How the parts meet
 
