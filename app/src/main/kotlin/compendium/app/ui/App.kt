@@ -30,6 +30,9 @@ class AppState(dir: File, vault: KeyVault, web: Web = PlainWeb(), private val ba
     var prefs by mutableStateOf(prefsFile.load()); private set
     var screen by mutableStateOf(Screen.HOME)
 
+    /** False while the app is out of sight. */
+    var awake by mutableStateOf(true)
+
     /** Where Back goes from a page that can be opened from more than one place. */
     private var from = Screen.HOME
 
@@ -126,7 +129,7 @@ fun App(state: AppState, updater: Updater, fonts: Fonts) = CompendiumTheme(fonts
             Screen.SETTINGS -> SettingsScreen(state.prefs, state::change, updater, back)
             Screen.AI -> AiScreen(state.desk, back)
             Screen.CAMPAIGN -> state.campaign?.let { CampaignScreen(state, it, back) } ?: Home(state, updater)
-            Screen.TABLE -> state.table?.let { t -> key(t) { TableScreen(t, state.prefs, onLeave = state::leaveTable) } } ?: Home(state, updater)
+            Screen.TABLE -> state.table?.let { t -> key(t) { TableScreen(t, state.prefs, awake = state.awake, onLeave = state::leaveTable) } } ?: Home(state, updater)
         }
     }
 }

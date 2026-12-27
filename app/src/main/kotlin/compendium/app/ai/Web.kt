@@ -7,7 +7,10 @@ import java.net.HttpURLConnection
 import java.net.SocketTimeoutException
 import java.net.URI
 
-data class WebRequest(val url: String, val headers: Map<String, String>, val body: String?)
+data class WebRequest(val url: String, val headers: Map<String, String>, val body: String?) {
+    /** Leaves out the headers, because they can hold a key. */
+    override fun toString() = "WebRequest($url)"
+}
 
 /** [status] is 0 when nothing came back, and then [problem] says why. */
 data class WebReply(val status: Int, val body: String, val problem: String? = null)

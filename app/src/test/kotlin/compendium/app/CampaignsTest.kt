@@ -59,6 +59,17 @@ class CampaignsTest {
         assertTrue(again.campaign!!.story().any { "watchtower" in it && "$rounds rounds" in it })
     }
 
+    @Test fun `closing the app between writing a fight down and clearing it doesn't write it twice`() {
+        val a = app()
+        a.newCampaign("One", setup()); a.startFight(); a.table!!.finish()
+        val fight = a.table!!.fight
+        a.leaveTable()
+        val lines = a.campaign!!.db.entries.size
+        a.campaign!!.record(fight)
+        assertEquals(1, a.campaign!!.db.state.fights.size)
+        assertEquals(lines, a.campaign!!.db.entries.size)
+    }
+
     @Test fun `leaving a fight that isn't over records nothing`() {
         val a = app()
         a.newCampaign("One", setup()); a.startFight(); a.leaveTable()

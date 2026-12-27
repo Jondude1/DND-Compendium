@@ -47,6 +47,9 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() { super.onStart(); holder.state.awake = true }
+    override fun onStop() { super.onStop(); holder.state.awake = false }
+
     override fun onResume() {
         super.onResume()
         holder.updater.check()

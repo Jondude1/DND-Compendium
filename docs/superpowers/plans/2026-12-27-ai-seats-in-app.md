@@ -23,7 +23,7 @@
 3. **`ai/FightMind.kt`** — briefing (`seats/`), battlefield, choices, answer `{choice, say}`, one retry, then `Tactics`.
 4. **`table/Table.kt`** — thinking happens off the screen's thread and survives turning the phone. An answer for an older moment is dropped.
 5. **`ai/StuntJudge.kt`** — the player describes a stunt, the AI DM sets skill, DC and effect, the player takes it or leaves it. Asking the same thing again in the same turn gets the same ruling.
-6. **`table/Campaigns.kt`** — a folder per campaign: `campaign.json` (`CampaignStore`), `seats.json`, `fight.json`. A finished fight goes into the database once, when you leave it. The one fight saved by older versions moves into its own campaign.
+6. **`table/Campaigns.kt`** — a folder per campaign: `campaign.json` (the same file `CampaignStore` writes; the app writes it itself, because `CampaignStore` needs calls that Android 14 and older don't have), `seats.json`, `fight.json`. A finished fight goes into the database once, when you leave it. The one fight saved by older versions moves into its own campaign.
 7. **Screens** — home lists campaigns, a campaign page shows the story so far and who plays each seat, and an AI page adds and tests connections.
 8. **Emulator run** — a small fake model server on the build machine plays the seats, so GitHub checks the whole path without a key.
 

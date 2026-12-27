@@ -30,9 +30,11 @@ import kotlinx.coroutines.flow.collectLatest
 enum class Tab(val label: String) { MAP("Map"), STORY("Story"), SHEET("Sheet"), DM("DM") }
 
 @Composable
-fun TableScreen(table: Table, prefs: Prefs, startOn: Tab = Tab.MAP, onLeave: () -> Unit) {
-    // The computer plays its seats, one choice at a time, slowly enough to follow.
-    LaunchedEffect(table, prefs.pace) {
+fun TableScreen(table: Table, prefs: Prefs, startOn: Tab = Tab.MAP, awake: Boolean = true, onLeave: () -> Unit) {
+    // The computer plays its seats, one choice at a time, slowly enough to follow. It stops while the app is
+    // out of sight, so a locked phone doesn't play on or run up a bill.
+    LaunchedEffect(table, prefs.pace, awake) {
+        if (!awake) return@LaunchedEffect
         snapshotFlow { table.fight to table.yours }.collectLatest { (fight, yours) ->
             if (fight.winner == null && !yours) table.computerTurn(prefs.pace.millis)
         }

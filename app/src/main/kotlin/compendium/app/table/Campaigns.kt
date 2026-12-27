@@ -77,11 +77,14 @@ class Campaigns(private val dir: File) {
     private val json = Json { ignoreUnknownKeys = true }
     private fun folder(id: String) = File(dir, id)
     private fun database(id: String) = File(folder(id), "campaign.json")
+    private fun backup(id: String) = File(folder(id), "campaign.json.bak")
+
+    // The same files as CampaignStore, which can't be used here: it needs Files.readString and
+    // Files.writeString, and Android 14 and older don't have them.
+    private fun read(file: File): CampaignDb? = runCatching { CampaignDb.fromJson(file.readText()) }.getOrNull()
 
     /** The database, or its backup when the last save went wrong. */
-    private fun load(id: String): CampaignDb? = database(id).toPath().let { path ->
-        runCatching { CampaignStore.load(path) }.getOrNull() ?: runCatching { CampaignStore.load(CampaignStore.backupPath(path)) }.getOrNull()
-    }
+    private fun load(id: String): CampaignDb? = read(database(id)) ?: read(backup(id))
 
     /** Latest first. */
     @Synchronized
@@ -106,9 +109,16 @@ class Campaigns(private val dir: File) {
     fun save(id: String, db: CampaignDb, setup: Setup) {
         folder(id).mkdirs()
         // The last good copy stays as the backup: a damaged file never replaces it.
-        if (database(id).exists() && runCatching { CampaignStore.load(database(id).toPath()) }.isFailure) database(id).delete()
-        CampaignStore.save(db, database(id).toPath())
-        File(folder(id), "seats.json").writeText(json.encodeToString(Setup.serializer(), setup))
+        if (read(database(id)) != null) database(id).copyTo(backup(id), overwrite = true)
+        replace(database(id), db.toJson())
+        replace(File(folder(id), "seats.json"), json.encodeToString(Setup.serializer(), setup))
+    }
+
+    /** Writes beside the old file and then swaps, so a crash can't leave half of one. */
+    private fun replace(file: File, text: String) {
+        val new = File(file.path + ".new")
+        new.writeText(text)
+        if (!new.renameTo(file)) { file.delete(); check(new.renameTo(file)) { "Couldn't save ${file.name}" } }
     }
 
     fun fight(id: String) = Saves(folder(id))
