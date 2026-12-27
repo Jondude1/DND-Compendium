@@ -56,7 +56,15 @@ def fill(which, words):
 
 class Practice(http.server.BaseHTTPRequestHandler):
     """A stand-in for an AI server, so the whole path is played without a key. It picks the first choice and talks a lot."""
-    moves, rulings = 0, 0
+    moves, rulings, turned_away = 0, 0, 0
+
+    def known(self):
+        """The key has to come back out of the phone's encrypted storage exactly as it was typed."""
+        if self.headers.get("Authorization") == "Bearer smoke-key-123":
+            return True
+        Practice.turned_away += 1
+        self.send_response(401); self.send_header("Content-Length", "2"); self.end_headers(); self.wfile.write(b"{}")
+        return False
 
     def answer(self, what):
         body = json.dumps(what).encode()
@@ -65,10 +73,13 @@ class Practice(http.server.BaseHTTPRequestHandler):
         self.end_headers(); self.wfile.write(body)
 
     def do_GET(self):
-        self.answer({"object": "list", "data": [{"id": "practice-model"}]})
+        if self.known():
+            self.answer({"object": "list", "data": [{"id": "practice-model"}]})
 
     def do_POST(self):
         asked = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        if not self.known():
+            return
         prompt = asked["messages"][-1]["content"]
         if "How does it work?" in prompt:
             Practice.rulings += 1
@@ -164,7 +175,7 @@ fill(1, "http://8.8.8.8/v1"); tap("Find its models", scroll=True)
 if not said("Use https"):
     fail("plain http to the open internet wasn't refused")
 tap("Cancel", scroll=True); tap("My own server"); wait_for("Find its models")
-fill(1, "10.0.2.2:8123"); shot("03-server"); tap("Find its models", scroll=True)
+fill(1, "10.0.2.2:8123"); fill(2, "smoke-key-123"); shot("03-server"); tap("Find its models", scroll=True)
 wait_for("practice-model"); shot("04-models"); tap("practice-model")
 if not said("Works.", tries=20):
     fail("the connection test never passed")
@@ -212,6 +223,8 @@ adb("shell", "am", "force-stop", APP); launch()
 wait_for("The old watchtower"); shot("18-back-again"); tap("The old watchtower")
 wait_for("Continue the fight"); before = Practice.moves; tap("Continue the fight"); wait_for("Story"); shot("19-continued")
 every_size()
+if Practice.turned_away or Practice.moves == before:
+    fail(f"after the restart: {Practice.turned_away} questions came without the right key, {Practice.moves - before} moves")
 print("model asked for", Practice.moves, "moves,", Practice.moves - before, "of them after the restart")
 adb("shell", "input", "keyevent", "BACK"); wait_for("Who plays", "The story so far"); shot("20-story-so-far")
 adb("shell", "input", "keyevent", "BACK"); wait_for("New campaign")
