@@ -204,9 +204,10 @@ private fun StuntForm(table: Table, close: () -> Unit) {
     var words by rememberSaveable { mutableStateOf("") }
     Text("Try a stunt", style = Type.heading)
     Text("Say what you want to do. The DM picks the skill, how hard it is and what it does, and you decide after that.", style = Type.small)
-    Field("What do you do?", words, hint = "Kick the brazier over at the wolf", lines = 3) { words = it.take(200) }
+    val ask = { if (words.isNotBlank()) { close(); table.askStunt(words) } }
+    Field("What do you do?", words, hint = "Kick the brazier over", onDone = ask) { words = it.take(200) }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        MainButton("Ask the DM", enabled = words.isNotBlank()) { close(); table.askStunt(words) }
+        MainButton("Ask the DM", enabled = words.isNotBlank(), onClick = ask)
         QuietButton("Cancel", onClick = close)
     }
 }
@@ -217,6 +218,7 @@ private enum class Shelf { NONE, SPELLS, MORE, STUNT }
 private fun Buttons(table: Table) {
     val fight = table.fight; val c = fight.current
     var shelf by remember(c.id, fight.round) { mutableStateOf(Shelf.NONE) }
+    if (shelf == Shelf.STUNT) { StuntForm(table) { shelf = Shelf.NONE }; return }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(c.name, style = Type.heading, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -230,14 +232,13 @@ private fun Buttons(table: Table) {
         val done = fight.turn.actions == 0 && fight.turn.attacksLeft == 0
         if (done) MainButton("End turn") { table.act(Action.EndTurn) } else QuietButton("End turn") { table.act(Action.EndTurn) }
     }
-    if (shelf == Shelf.STUNT) { StuntForm(table) { shelf = Shelf.NONE }; return }
     val stuntOff = table.stuntOff
     fun press(o: Option) { if (o.off != null) table.explain(o.off) else o.choosing?.let(table::choose) ?: o.action?.let(table::act) }
     if (shelf == Shelf.NONE) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for (o in table.options) if (o.group == Option.Group.ATTACK || o.label == "Stand up") ChoiceButton(o.label, off = o.off != null) { press(o) }
         if (c.stats.casting != null) ChoiceButton("Spells") { shelf = Shelf.SPELLS }
         for (o in table.options) if (o.group == Option.Group.FEATURE && o.off == null) ChoiceButton(o.label) { press(o) }
-        if (stuntOff == null) ChoiceButton("Try a stunt") { shelf = Shelf.STUNT }
+        if (stuntOff == null) ChoiceButton("Try a stunt") { table.dismissNotice(); shelf = Shelf.STUNT }
         ChoiceButton("More") { shelf = Shelf.MORE }
     } else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         QuietButton("Back") { shelf = Shelf.NONE }

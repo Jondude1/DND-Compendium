@@ -63,7 +63,17 @@ fun TableScreen(table: Table, prefs: Prefs, startOn: Tab = Tab.MAP, awake: Boole
             TableShape.PHONE_SIDEWAYS -> Row(Modifier.fillMaxSize()) {
                 MapAndDice(table, prefs, Modifier.weight(1f).fillMaxHeight())
                 Column(Modifier.width(column).fillMaxHeight().background(Ink.Moss)) {
-                    if (tab == Tab.MAP) Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { TurnStrip(table, onLeave); Tray(table, Modifier, onLeave, scrolls = false) }
+                    if (tab == Tab.MAP) {
+                        // Whatever needs an answer goes on top here, so its buttons are never below the edge of a short screen.
+                        val urgent = asked || table.stunt != null || table.choosing != null || table.route != null || table.fight.winner != null
+                        key(urgent) {
+                            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                                if (!urgent) TurnStrip(table, onLeave)
+                                Tray(table, Modifier, onLeave, scrolls = false)
+                                if (urgent) TurnStrip(table, onLeave)
+                            }
+                        }
+                    }
                     else Panel(table, tab, Modifier.weight(1f).fillMaxWidth())
                     Rule()
                     Tabs(tabs, tab) { tab = it }

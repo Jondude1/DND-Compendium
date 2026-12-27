@@ -190,6 +190,10 @@ for _ in range(3):
 tap("Start the fight")
 wait_for("Map"); shot("09-table")
 seen = wait_for("End turn", "Strike", "Back to the campaign", seconds=240); shot("10-your-turn")
+while seen == "Strike":
+    # Someone is leaving your reach. Answer, and carry on to your own turn.
+    tap("Let them go")
+    seen = wait_for("End turn", "Strike", "Back to the campaign", seconds=240)
 if Practice.moves == 0:
     fail("the model was never asked for a move")
 if seen == "End turn":

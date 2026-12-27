@@ -7,6 +7,8 @@ map, and keeps the campaign straight in its own database.
 
 **Status:** the first version of the app is in [Releases](https://github.com/Jondude1/DND-Compendium/releases/latest): one full fight, as a hero or as the DM. After the first install it updates itself.
 
+**AI players:** connect your own Claude API key, or any server that speaks the OpenAI chat format (Ollama, LM Studio and others), and choose which seats it plays. Every move it picks is checked by the rules engine. Without a connection, or when one is down, built-in tactics play instead. Keys are encrypted on the device and left out of backups.
+
 | Step | What it adds |
 | --- | --- |
 | 1 | Rules and dice: a full fight that runs on its own |

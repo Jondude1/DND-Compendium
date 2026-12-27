@@ -250,6 +250,7 @@ class Table private constructor(val setup: Setup, start: SavedTable, private val
         val said = words.trim().replace(Regex("\\s+"), " ").take(200)
         if (said.isEmpty()) return
         stuntOff?.let { notice = it; return }
+        notice = null
         val turn = turnOf(fight)
         if (ruledIn != turn) { ruled.clear(); ruledIn = turn }
         val key = said.lowercase()
@@ -319,7 +320,7 @@ class Table private constructor(val setup: Setup, start: SavedTable, private val
 
     // --- aiming ---
 
-    fun choose(c: Choosing) { cancel(); choosing = c }
+    fun choose(c: Choosing) { cancel(); notice = null; choosing = c }
     fun cancel() { choosing = null; picks = emptyList(); square = null; destination = null }
     fun select(id: String?) { selected = id; if (id != null) destination = null }
     fun dismissNotice() { notice = null }

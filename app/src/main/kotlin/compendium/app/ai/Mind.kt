@@ -1,6 +1,8 @@
 package compendium.app.ai
 
+import compendium.rules.Ability
 import compendium.rules.Action
+import compendium.rules.Combatant
 import compendium.rules.FightState
 import kotlinx.serialization.json.*
 
@@ -24,11 +26,14 @@ class Mind(private val asker: Asker) {
             }
             val o = lastObject(words)
             val pick = (o?.get("choice") as? JsonPrimitive)?.content?.trim()?.toDoubleOrNull()?.toInt()
-            if (pick != null && pick in 1..choices.size) return Thought(choices[pick - 1].actions, spoken((o["say"] as? JsonPrimitive)?.contentOrNull))
+            if (pick != null && pick in 1..choices.size) return Thought(choices[pick - 1].actions, spoken((o["say"] as? JsonPrimitive)?.contentOrNull).takeIf { fight.deciding.talks })
             prompt = scene + "\n\n" + (if (pick != null) "You answered $pick, which isn't on the list." else "Your last answer couldn't be read.") + " Answer with JSON only, and choose a number from 1 to ${choices.size}."
         }
         return Thought(emptyList(), trouble = "The AI's answers didn't make sense just now.")
     }
+
+    /** Beasts have an Intelligence of 3 or less. */
+    private val Combatant.talks get() = canAct && stats.scores.getValue(Ability.INT) > 3
 
     private fun spoken(line: String?): String? {
         val one = line.orEmpty().replace(Regex("\\s+"), " ").trim().trim('"', '“', '”').trim()

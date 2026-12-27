@@ -70,7 +70,9 @@ class StuntTest {
         val mind = Judge(Verdict.Allowed(Ruling(Skill.ATHLETICS, 5, StuntEffect.PRONE, "dire-wolf"), "It's off balance."))
         val t = yourTurn(mind)
         val before = t.fight
+        t.explain("Nobody is in range.")
         t.askStunt("I shove the wolf over"); t.settled()
+        assertNull(t.notice, "an old message doesn't hang around")
         assertSame(before, t.fight)
         t.tryStunt()
         assertEquals(0, t.fight.turn.actions)

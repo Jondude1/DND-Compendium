@@ -109,6 +109,12 @@ class MindTest {
         assertEquals("Home: It couldn't be reached.", t.trouble)
     }
 
+    @Test fun `a wolf doesn't talk, whatever the model says`() {
+        val wolf = fight().until { it.prompt == null && it.current.id == "dire-wolf" }
+        val t = mind(Answer.Words("""{"choice":1,"say":"Good evening"}""")).think(wolf, "", emptyList())
+        assertTrue(t.actions.isNotEmpty()); assertNull(t.says)
+    }
+
     @Test fun `spoken lines stay short and on one line`() {
         val t = mind(Answer.Words("""{"choice":1,"say":"\"For the\n  crown!\" ${"ha ".repeat(200)}"}""")).think(mine, "", emptyList())
         assertTrue(t.says!!.length <= 161 && '\n' !in t.says!! && !t.says!!.startsWith("\""), t.says)
