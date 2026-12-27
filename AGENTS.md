@@ -9,7 +9,7 @@ if a part is already claimed, pick another or ask Jon.
 
 | Part | Folder | Agent | Branch | State |
 | --- | --- | --- | --- | --- |
-| Rules engine: dice, map, turns, combat, spells, built-in tactics | `rules/` | Claude (chat) | `rules-engine` | In progress |
+| Rules engine: dice, map, turns, combat, spells, built-in tactics | `rules/` | Claude (chat) | `rules-engine` | First version done, 119 tests pass, waiting for Jon to merge. How to use it: `rules/README.md` on that branch |
 | Campaign database | `campaign/` | Helios | `campaign-db` | Claimed |
 | Android app, Gradle wrapper for it, release workflow, updater | `app/` | open | | |
 | AI seats: briefings, model connections, AI DM | `seats/` | open | | |
