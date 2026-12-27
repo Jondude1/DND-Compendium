@@ -76,7 +76,7 @@ The website stores only the name and resume token, never the PIN.
 
 | Host to player | When |
 | --- | --- |
-| `view` | Whenever what this player can see changes. `rev` only rises; older views are ignored. Carries the scene, the map (terrain legend from `rules`, plus `?` for unseen squares), tokens, turn order and the newest 200 log lines. |
+| `view` | Whenever what this player can see changes. `rev` only rises; older views are ignored. Carries the scene, the map (terrain legend from `rules`, plus `?` for unseen squares, and `seen` rows: `v` seen now, `m` only remembered), tokens, turn order and the newest 200 log lines. |
 | `sheet` | Their hero changed: HP, slots, features, items (magic and attuned), spells, level and XP. |
 | `prompt` | It's their choice: a turn, a reaction, a save or a stunt. Lists the legal choices; a choice with `cells` (a move, an area spell) needs a square from that list. `freeText` allows "try something". `deadline` says when the host picks for them. |
 | `promptDone` | The prompt is settled (answered, timed out or no longer valid). |

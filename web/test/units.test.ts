@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import { TokenBucket } from "../src/server/rate.js";
 import { isMixedContent, parseInvite } from "../src/client/invite.js";
 import { initialState, reduce } from "../src/client/store.js";
+import { Camera, fit, pan, zoom, MAX_SCALE } from "../src/client/ui/camera.js";
+import { feetBetween } from "../src/client/ui/ruler.js";
+import { DEFAULT_SETTINGS, loadSettings, saveSettings } from "../src/client/ui/settings.js";
 
 describe("TokenBucket", () => {
   it("allows a burst, then refills over time", () => {
@@ -83,5 +86,56 @@ describe("store", () => {
     for (let i = 0; i < 250; i++) s = reduce(s, { type: "message", msg: { t: "chat", from: "a", text: `${i}`, ooc: true, at: new Date(0).toISOString() } });
     expect(s.chat).toHaveLength(200);
     expect(s.chat[0]!.text).toBe("50");
+  });
+});
+
+
+describe("camera", () => {
+  const full = fit(320, 160);
+  it("zooms around the pointer and keeps that point still", () => {
+    const b = zoom(full, 2, 80, 40, full);
+    expect(b.w).toBe(160);
+    expect(b.h).toBe(80);
+    // The point at 80,40 stays at the same place in the view.
+    expect((80 - b.x) / b.w).toBeCloseTo((80 - full.x) / full.w);
+  });
+  it("stops at the zoom limits", () => {
+    let b = full;
+    for (let i = 0; i < 20; i++) b = zoom(b, 2, 0, 0, full);
+    expect(full.w / b.w).toBe(MAX_SCALE);
+  });
+  it("doesn't pan the map off screen", () => {
+    const b = pan(full, -10_000, 0, full);
+    expect(b.x).toBeLessThanOrEqual(full.w);
+  });
+  it("keeps its view across redraws of the same map, and resets for a new map", () => {
+    const c = new Camera();
+    c.frame(320, 160);
+    c.zoomBy(2);
+    expect(c.frame(320, 160).w).toBe(160);
+    expect(c.frame(640, 160).w).toBe(640);
+  });
+});
+
+describe("ruler", () => {
+  it("counts every square as 5 ft, diagonals too", () => {
+    expect(feetBetween([0, 0], [3, 0])).toBe(15);
+    expect(feetBetween([0, 0], [3, 3])).toBe(15);
+    expect(feetBetween([2, 5], [0, 0])).toBe(25);
+  });
+});
+
+describe("display settings", () => {
+  it("load defaults, keep what's saved and ignore junk", () => {
+    const m = new Map<string, string>();
+    const store = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) };
+    expect(loadSettings(store)).toEqual(DEFAULT_SETTINGS);
+    expect(loadSettings(store, true).reduceMotion).toBe(true);
+    saveSettings(store, { ...DEFAULT_SETTINGS, grid: false });
+    expect(loadSettings(store).grid).toBe(false);
+    m.set("dndc:display", '{"grid":"yes","names":true}');
+    expect(loadSettings(store)).toEqual({ ...DEFAULT_SETTINGS, names: true });
+    m.set("dndc:display", "not json");
+    expect(loadSettings(store)).toEqual(DEFAULT_SETTINGS);
   });
 });

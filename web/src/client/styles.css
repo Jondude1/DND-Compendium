@@ -80,13 +80,13 @@ input:focus-visible { border-color: var(--accent); outline: none; }
 .t-fog { fill: #0b0a09; }
 .l-d { filter: brightness(0.65); }
 .l-x { filter: brightness(0.35); }
-.token circle { stroke: #000a; stroke-width: 2; }
+
 .token text { fill: #fff; font-size: 11px; font-weight: 700; pointer-events: none; }
-.side-party circle { fill: var(--party); }
-.side-foe circle { fill: var(--foe); }
-.side-neutral circle { fill: var(--neutral); }
-.token.mine circle { stroke: #fff; stroke-width: 2.5; }
-.token.current circle { stroke: var(--accent); stroke-width: 3.5; }
+
+
+
+
+
 .hpbar-bg { fill: #000a; }
 .hpbar { fill: var(--ok); }
 .cond-dot { fill: var(--accent); }
@@ -137,3 +137,39 @@ input:focus-visible { border-color: var(--accent); outline: none; }
 .pickable:hover, .pickable:focus-visible { fill: #d0a85c88; outline: none; }
 .pick-bar { display: flex; gap: 1rem; align-items: center; justify-content: space-between; padding: 0.5rem 0.75rem; margin-bottom: 0.5rem; border: 1px solid var(--accent); border-radius: 8px; color: var(--accent); }
 .choice.needs-square .label::after { content: " · pick a square"; color: var(--muted); font-size: 0.85rem; }
+
+/* Map tools */
+.toolbar { display: flex; gap: 0.35rem; flex-wrap: wrap; }
+.tool { min-width: 2.4rem; padding: 0.35rem 0.6rem; font-size: 1rem; }
+.tool[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); background: #3a2f1f; }
+.map { touch-action: none; user-select: none; cursor: grab; }
+.map.measuring { cursor: crosshair; }
+.grid line { stroke: #00000040; stroke-width: 0.6; pointer-events: none; }
+.remembered { fill: #0b0a09; opacity: 0.55; pointer-events: none; }
+.token .body { stroke: #000a; stroke-width: 2; }
+.token .shine { pointer-events: none; }
+.side-party .body { fill: var(--party); }
+.side-foe .body { fill: var(--foe); }
+.side-neutral .body { fill: var(--neutral); }
+.token.mine .body { stroke: #fff; stroke-width: 2.5; }
+.token.down { opacity: 0.55; }
+.turn-ring { fill: none; stroke: var(--accent); stroke-width: 3; animation: pulse 1.6s ease-in-out infinite; }
+.map.calm .turn-ring { animation: none; }
+@keyframes pulse { 50% { stroke-opacity: 0.35; } }
+.bloodied { fill: none; stroke: #e05a4f; stroke-width: 2; stroke-dasharray: 3 3; pointer-events: none; }
+.hpbar.low { fill: #d9a441; }
+.cond-count { fill: #1b1408; font-size: 8px; font-weight: 700; pointer-events: none; }
+.token-name { fill: var(--text); font-size: 9px; paint-order: stroke; stroke: #000; stroke-width: 2px; pointer-events: none; }
+.map.contrast .side-party .body { fill: #2f7bff; }
+.map.contrast .side-foe .body { fill: #ff3b30; }
+.map.contrast .token .body { stroke: #fff; stroke-width: 3; }
+.ruler-line { stroke: var(--accent); stroke-width: 3; stroke-dasharray: 6 4; pointer-events: none; }
+.ruler-end { fill: var(--accent); pointer-events: none; }
+.ruler-tag { fill: #1b1408; stroke: var(--accent); pointer-events: none; }
+.ruler-text { fill: var(--accent); font-size: 11px; font-weight: 700; pointer-events: none; }
+
+.settings { display: grid; gap: 0.6rem; }
+.settings h3 { margin: 0 0 0.2rem; }
+.setting { display: flex; gap: 0.6rem; align-items: flex-start; }
+.setting span { display: grid; }
+.setting .muted { font-size: 0.85rem; }

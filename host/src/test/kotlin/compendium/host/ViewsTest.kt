@@ -46,9 +46,11 @@ class ViewsTest {
     }
 
     @Test
-    fun `explored squares stay on the map once seen`() {
+    fun `explored squares stay on the map once seen, marked as remembered`() {
         val (built, _) = views.build(state, "hero", setOf(Cell(7, 1)))
         assertEquals('.', built.map.terrain[1][7])
+        assertEquals('m', built.map.seen!![1][7])
+        assertEquals('v', built.map.seen!![1][2])
     }
 
     @Test

@@ -247,3 +247,78 @@ describe("picking a square", () => {
     expect(sockets[0]!.sent.filter((m) => m.t === "answer")).toHaveLength(0);
   });
 });
+
+describe("map tools", () => {
+  function table() {
+    const r = start();
+    submitJoin("Jess", "4321");
+    sockets[0]!.open();
+    sockets[0]!.push(welcome);
+    return r;
+  }
+
+  it("zooms in and out and shows the whole map again", () => {
+    table();
+    sockets[0]!.push(view);
+    const box = () => root.querySelector("svg.map")!.getAttribute("viewBox");
+    expect(box()).toBe("0 0 96 64");
+    (root.querySelector('[aria-label="Zoom in"]') as HTMLButtonElement).click();
+    expect(box()).not.toBe("0 0 96 64");
+    (root.querySelector('[aria-label="Show the whole map"]') as HTMLButtonElement).click();
+    expect(box()).toBe("0 0 96 64");
+  });
+
+  it("keeps the zoom when a new view arrives", () => {
+    table();
+    sockets[0]!.push(view);
+    (root.querySelector('[aria-label="Zoom in"]') as HTMLButtonElement).click();
+    const zoomed = root.querySelector("svg.map")!.getAttribute("viewBox");
+    sockets[0]!.push({ ...view, rev: 2 });
+    expect(root.querySelector("svg.map")!.getAttribute("viewBox")).toBe(zoomed);
+  });
+
+  it("dims remembered squares and can hide them", () => {
+    const { storage } = table();
+    sockets[0]!.push({ ...view, map: { ...view.map, seen: ["vvv", "mvv"] } });
+    expect(root.querySelectorAll(".remembered")).toHaveLength(1);
+    (root.querySelector('[data-tab="settings"]') as HTMLButtonElement).click();
+    const box = root.querySelector('input[name="memory"]') as HTMLInputElement;
+    box.checked = false;
+    box.dispatchEvent(new Event("change"));
+    expect(root.querySelectorAll(".remembered")).toHaveLength(0);
+    expect(JSON.parse(storage.m.get("dndc:display")!).memory).toBe(false);
+  });
+
+  it("turns the grid and names on and off from settings", () => {
+    table();
+    sockets[0]!.push(view);
+    expect(root.querySelector(".grid")).not.toBeNull();
+    (root.querySelector('[data-tab="settings"]') as HTMLButtonElement).click();
+    const grid = root.querySelector('input[name="grid"]') as HTMLInputElement;
+    grid.checked = false;
+    grid.dispatchEvent(new Event("change"));
+    expect(root.querySelector(".grid")).toBeNull();
+    const names = root.querySelector('input[name="names"]') as HTMLInputElement;
+    names.checked = true;
+    names.dispatchEvent(new Event("change"));
+    expect(root.querySelector(".token-name")!.textContent).toBe("Aldric");
+  });
+
+  it("switches the measuring tool on and off", () => {
+    table();
+    sockets[0]!.push(view);
+    const measure = root.querySelector('[data-tool="measure"]') as HTMLButtonElement;
+    measure.click();
+    expect(measure.getAttribute("aria-pressed")).toBe("true");
+    expect(root.querySelector("svg.map")!.classList.contains("measuring")).toBe(true);
+    measure.click();
+    expect(root.querySelector("svg.map")!.classList.contains("measuring")).toBe(false);
+  });
+
+  it("draws a ruler with the distance in feet", async () => {
+    const { drawRuler } = await import("../src/client/ui/map.js");
+    const layer = document.createElementNS("http://www.w3.org/2000/svg", "g");
+    drawRuler(layer, [0, 0], [4, 2]);
+    expect(layer.querySelector(".ruler-text")!.textContent).toBe("20 ft");
+  });
+});

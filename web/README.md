@@ -6,10 +6,17 @@ pick a name and a PIN, and play their hero. The DM's device stays in charge of e
 
 | Folder | What it is |
 | --- | --- |
-| `src/client` | The website: map, initiative, prompts, story log, hero sheet, chat, "new version" bar |
+| `src/client` | The website: map, initiative, prompts, story log, hero sheet, chat, display settings, "new version" bar |
 | `src/server` | The relay, for hosts that can't take incoming connections (a phone) |
 | `src/shared` | The protocol, as checked schemas used by all three |
 | `src/sim` | A stand-in host with a tiny scripted scene, for trying the site and for tests. Not the rules engine |
+
+## The map
+
+Players can zoom (buttons or the mouse wheel), drag to pan, and measure with the ruler, which
+counts every square as 5 feet the way the rules do. Squares a hero saw before but can't see now
+are dimmed. The Settings tab turns the grid, token names, high contrast, remembered areas and
+animation on or off; those choices stay in that browser.
 
 ## Try it locally
 

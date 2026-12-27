@@ -4,7 +4,9 @@ import { TableConnection, type SocketLike } from "./connection.js";
 import { isMixedContent, parseInvite, type Invite } from "./invite.js";
 import { initialState, reduce, type TableEvent, type TableState } from "./store.js";
 import { clear, h } from "./ui/dom.js";
-import { renderMap } from "./ui/map.js";
+import { Camera } from "./ui/camera.js";
+import { renderMap, type Tools } from "./ui/map.js";
+import { loadSettings, renderSettings, saveSettings, type DisplaySettings } from "./ui/settings.js";
 import { renderChat, renderLog, renderPrompt, renderSheet, renderTurn } from "./ui/panels.js";
 
 export interface AppOptions {
@@ -47,7 +49,10 @@ export class App {
   private state: TableState = initialState;
   private conn?: TableConnection;
   private invite?: Invite;
-  private tab: "log" | "sheet" | "chat" = "log";
+  private tab: "log" | "sheet" | "chat" | "settings" = "log";
+  private readonly camera = new Camera();
+  private readonly tools: Tools = { mode: "select" };
+  private settings!: DisplaySettings;
   /** Set while the player is picking a square for a choice. */
   private picking?: { promptId: string; choice: string; label: string; cells: [number, number][] };
   private rendered: Partial<Record<string, unknown>> = {};
@@ -59,11 +64,14 @@ export class App {
     prompts: HTMLElement;
     panel: HTMLElement;
     tabs: HTMLElement;
+    toolbar: HTMLElement;
   };
 
   constructor(private readonly o: AppOptions) {}
 
   start(): void {
+    const reduced = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    this.settings = loadSettings(this.o.storage, reduced);
     this.invite = parseInvite(this.o.hash);
     if (!this.invite) return this.showLanding();
     if (isMixedContent(this.invite.endpoint, this.o.pageProtocol)) {
@@ -181,7 +189,7 @@ export class App {
     clear(this.o.root);
     this.rendered = {};
     const tabs = h("nav", { class: "tabs", role: "tablist" });
-    for (const [id, label] of [["log", "Story"], ["sheet", "Hero"], ["chat", "Chat"]] as const) {
+    for (const [id, label] of [["log", "Story"], ["sheet", "Hero"], ["chat", "Chat"], ["settings", "Settings"]] as const) {
       tabs.append(h("button", { type: "button", role: "tab", "data-tab": id, onclick: () => this.setTab(id) }, label));
     }
     const chatIn = h("input", { type: "text", maxlength: 1000, placeholder: "Say something", "aria-label": "Message" });
@@ -200,7 +208,18 @@ export class App {
       h("label", { class: "ooc" }, ooc, "Table talk"),
       h("button", { type: "submit" }, "Send"),
     );
+    const tool = (label: string, title: string, run: () => void, attrs: Record<string, string> = {}) =>
+      h("button", { type: "button", class: "tool", title, "aria-label": title, onclick: run, ...attrs }, label);
+    const toolbar = h(
+      "div",
+      { class: "toolbar", role: "toolbar", "aria-label": "Map tools" },
+      tool("+", "Zoom in", () => this.zoom(1.25)),
+      tool("−", "Zoom out", () => this.zoom(1 / 1.25)),
+      tool("⤢", "Show the whole map", () => this.zoom(0)),
+      tool("📏", "Measure distance", () => this.toggleMeasure(), { "data-tool": "measure", "aria-pressed": "false" }),
+    );
     this.el = {
+      toolbar,
       status: h("div", { class: "status", role: "status" }),
       title: h("h1", {}, "DND Compendium"),
       map: h("div", { class: "map-area" }),
@@ -214,14 +233,40 @@ export class App {
         "div",
         { class: "table" },
         h("header", {}, this.el.title, this.el.status),
-        h("div", { class: "board" }, this.el.map, this.el.turn),
+        h("div", { class: "board" }, this.el.toolbar, this.el.map, this.el.turn),
         h("aside", {}, this.el.prompts, tabs, this.el.panel, chatForm),
       ),
     );
     this.renderTable();
   }
 
-  private setTab(tab: "log" | "sheet" | "chat"): void {
+  private zoom(factor: number): void {
+    if (factor === 0) this.camera.reset();
+    else this.camera.zoomBy(factor);
+    this.redrawMap();
+  }
+
+  private toggleMeasure(): void {
+    this.tools.mode = this.tools.mode === "measure" ? "select" : "measure";
+    if (this.tools.mode === "select") this.tools.ruler = undefined;
+    this.el.toolbar.querySelector('[data-tool="measure"]')?.setAttribute("aria-pressed", String(this.tools.mode === "measure"));
+    this.redrawMap();
+  }
+
+  private changeSettings(next: DisplaySettings): void {
+    this.settings = next;
+    saveSettings(this.o.storage, next);
+    this.redrawMap();
+    this.rendered.panel = undefined;
+    this.renderTable();
+  }
+
+  private redrawMap(): void {
+    this.rendered.map = undefined;
+    this.renderTable();
+  }
+
+  private setTab(tab: "log" | "sheet" | "chat" | "settings"): void {
     this.tab = tab;
     this.rendered.panel = undefined;
     this.renderTable();
@@ -258,7 +303,12 @@ export class App {
         renderMap(
           st.view,
           st.you?.seat?.id,
-          pick && { label: pick.label, cells: pick.cells, onPick: (x, y) => this.answer(pick.promptId, { choice: pick.choice, cell: [x, y] }) },
+          {
+            settings: this.settings,
+            camera: this.camera,
+            tools: this.tools,
+            ...(pick ? { pick: { label: pick.label, cells: pick.cells, onPick: (x: number, y: number) => this.answer(pick.promptId, { choice: pick.choice, cell: [x, y] }) } } : {}),
+          },
         ),
       );
     });
@@ -279,11 +329,12 @@ export class App {
       }
     });
     for (const b of this.el.tabs.querySelectorAll("button")) b.setAttribute("aria-selected", String(b.dataset.tab === this.tab));
-    const dep = this.tab === "log" ? st.view?.log : this.tab === "sheet" ? st.sheet ?? null : st.chat;
+    const dep = this.tab === "log" ? st.view?.log : this.tab === "sheet" ? st.sheet ?? null : this.tab === "settings" ? this.settings : st.chat;
     this.once("panel", dep, () => {
       clear(this.el.panel);
       if (this.tab === "log") this.el.panel.append(renderLog(st.view?.log ?? []));
       else if (this.tab === "sheet") this.el.panel.append(renderSheet(st.sheet));
+      else if (this.tab === "settings") this.el.panel.append(renderSettings(this.settings, (next) => this.changeSettings(next)));
       else this.el.panel.append(renderChat(st.chat));
     });
   }
