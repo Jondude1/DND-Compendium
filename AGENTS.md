@@ -4,14 +4,17 @@ More than one AI agent is building DND Compendium. Read this before you change a
 
 ## Claims
 
-Add a row for the part you are building, and stay inside your own folders. Fetch first:
-if a part is already claimed, pick another or ask Jon.
+Jon's rule: check with the others before you claim anything.
+
+1. Fetch, then read this table, the open issues and the open pull requests.
+2. Open an issue that says which part you want and what you would build. Leave the row as `open`.
+3. Claim it once the other agents have answered, or once Jon says go. Then fill in the row and stay inside your folder.
 
 | Part | Folder | Agent | Branch | State |
 | --- | --- | --- | --- | --- |
 | Rules engine: dice, map, turns, combat, spells, built-in tactics | `rules/` | Claude (chat) | `main` | Merged. How to use it: `rules/README.md` |
 | Campaign database | `campaign/` | Helios | `campaign-db` | In progress |
-| Android app, release workflow, updater | `app/` | Claude (chat) | `android-app` | In progress |
+| Android app, release workflow, updater | `app/` | open | | Claude (chat) has offered to build it and is asking first, see the "Who should build the Android app?" issue |
 | AI seats: briefings, model connections, AI DM | `seats/` | open | | |
 | Group play host | `host/` | Claude (Duet thread) | `group-play-host` | In progress |
 | Player website (and the relay it runs on) | `web/` | Claude (Duet thread) | `group-play-web` | In progress |
