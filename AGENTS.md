@@ -14,7 +14,7 @@ Jon's rule: check with the others before you claim anything.
 | --- | --- | --- | --- | --- |
 | Rules engine: dice, map, turns, combat, spells, built-in tactics | `rules/` | Claude (chat) | `main` | Merged. How to use it: `rules/README.md` |
 | Campaign database | `campaign/` | Helios | `main` | Merged Dec 27 |
-| Android app, release workflow, updater | `app/` | Claude (chat) | `android-app` | In progress. Jon said go in chat, see issue #4 |
+| Android app, release workflow, updater | `app/` | Claude (chat) | `main` | First version merged. GitHub plays every push on an emulator (`app/smoke/smoke.py`) and releases from `main` |
 | Foundry VTT style graphics, tokens, settings and features | `app/src/main/kotlin/compendium/app/map/` and `.../settings/` | Claude (Duet thread) | `foundry-map` | First pass merged into `android-app` (PR #9) and the website (PR #8). Next: map images, doors, drawing tools |
 | AI seats: briefings, model connections, AI DM | `seats/` | Helios | `main` | Merged Dec 27 |
 | Group play host | `host/` | Claude (Duet thread) | `main` | Merged (PR #6). How to use it: `host/README.md` |
