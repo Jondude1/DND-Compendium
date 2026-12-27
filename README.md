@@ -1,20 +1,23 @@
 # DND Compendium
 
-An Android app for playing whole fifth edition campaigns solo. You take the DM's
-chair or a player's chair, and AI fills every other seat. The app runs the rules,
-the dice and the map, and keeps the campaign straight in its own database.
+An AI-first virtual tabletop for Android, for playing whole fifth edition campaigns
+solo or with friends. You take the DM's chair or a player's chair, friends join from
+a website, and AI fills every empty seat. The app runs the rules, the dice and the
+map, and keeps the campaign straight in its own database.
 
-**Status:** building step 1 of 7, the rules and dice. There is no app to install yet.
+**Status:** building step 1 of 9, the rules and dice. There is no app to install yet.
 
 | Step | What it adds |
 | --- | --- |
 | 1 | Rules and dice: a full fight that runs on its own |
-| 2 | Campaign database, with checks, rewind and backups |
+| 2 | Campaign database, with house rules, checks, rewind and backups |
 | 3 | First playable app, with in-app updates |
 | 4 | AI heroes and an AI DM in fights |
-| 5 | Campaign play with an AI DM |
-| 6 | Campaign play as the DM |
-| 7 | Levels 4 and 5, treasure, endings |
+| 5 | Character builder, all twelve classes to level 5, magic items |
+| 6 | Campaign planning and play, from both chairs |
+| 7 | Group play from a website |
+| 8 | Map images, walls, doors, lights, handouts, custom content |
+| 9 | Levels 6 to 20 |
 
 The design is in [docs/superpowers/specs](docs/superpowers/specs), and the build
 plans are in [docs/superpowers/plans](docs/superpowers/plans).
