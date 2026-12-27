@@ -88,11 +88,14 @@ export const MapView = z
     height: z.number().int().min(1).max(200),
     terrain: z.array(z.string().regex(/^[.,#oH?]*$/)),
     light: z.array(z.string().regex(/^[bdx]*$/)).optional(),
+    /** `v` for squares seen right now, `m` for squares only remembered. Unseen squares are `?` in terrain. */
+    seen: z.array(z.string().regex(/^[vm]*$/)).optional(),
   })
   .superRefine((m, ctx) => {
     const rowsOk = (rows: string[]) => rows.length === m.height && rows.every((r) => r.length === m.width);
     if (!rowsOk(m.terrain)) ctx.addIssue({ code: "custom", message: "terrain must be height rows of width squares" });
     if (m.light && !rowsOk(m.light)) ctx.addIssue({ code: "custom", message: "light must match the terrain size" });
+    if (m.seen && !rowsOk(m.seen)) ctx.addIssue({ code: "custom", message: "seen must match the terrain size" });
   });
 export type MapView = z.infer<typeof MapView>;
 

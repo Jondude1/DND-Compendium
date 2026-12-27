@@ -80,7 +80,16 @@ fun parsePlayerFrame(json: JsonElement): PlayerFrame? =
 @Serializable data class SceneInfo(val title: String, val text: String? = null)
 
 /** Terrain rows use the rules legend plus `?` for unseen squares; light rows use b, d, x. */
-@Serializable data class MapView(val name: String, val width: Int, val height: Int, val terrain: List<String>, val light: List<String>? = null)
+@Serializable
+data class MapView(
+    val name: String,
+    val width: Int,
+    val height: Int,
+    val terrain: List<String>,
+    val light: List<String>? = null,
+    /** `v` for squares seen right now, `m` for squares only remembered (or unknown, where terrain is `?`). */
+    val seen: List<String>? = null,
+)
 
 @Serializable
 data class TokenView(
