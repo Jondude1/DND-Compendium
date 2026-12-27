@@ -6,6 +6,10 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -30,6 +34,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -37,6 +42,8 @@ import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import compendium.app.settings.MapLook
 import compendium.app.table.Table
@@ -48,6 +55,8 @@ import compendium.rules.Size as Bulk
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 /*
  * The battle map. It draws what Table says and reports taps; it never decides a rule.
@@ -105,6 +114,20 @@ fun MapView(table: Table, modifier: Modifier = Modifier, look: MapLook = MapLook
     val pulse: State<Float>? = if (look.motion) {
         rememberInfiniteTransition(label = "turn").animateFloat(0.35f, 1f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "pulse")
     } else null
+    // A picture for this map, kept on the device. It only changes the look.
+    val context = LocalContext.current
+    val pictures = remember(context) { BackdropStore(context.filesDir) }
+    val pictureKey = Backdrop.key(table.fight.map)
+    var picture by remember(pictureKey) { mutableStateOf<ImageBitmap?>(null) }
+    var pictureVersion by remember(pictureKey) { mutableIntStateOf(0) }
+    LaunchedEffect(pictureKey, pictureVersion) { picture = pictures.load(pictureKey) }
+    val scope = rememberCoroutineScope()
+    val choosePicture = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) scope.launch {
+            if (pictures.save(context, uri, pictureKey)) pictureVersion++
+            else Toast.makeText(context, "That picture couldn't be opened. Try another one.", Toast.LENGTH_LONG).show()
+        }
+    }
     val measurer = rememberTextMeasurer()
     val label = Type.strong
     val touchable = with(LocalDensity.current) { 34.dp.toPx() }
@@ -197,7 +220,7 @@ fun MapView(table: Table, modifier: Modifier = Modifier, look: MapLook = MapLook
             },
         ) {
             sketched.let { } // read so drawing redraws the canvas
-            drawTable(table, camera, measurer, label, look, pulse?.value ?: 1f, ruler, sketch)
+            drawTable(table, camera, measurer, label, look, pulse?.value ?: 1f, ruler, sketch, picture.takeIf { look.pictures })
         }
         // Up the side on tablets and sideways phones; across the top on upright phones, clear of the dice.
         val upright = maxWidth > maxHeight || maxWidth >= 600.dp
@@ -209,6 +232,9 @@ fun MapView(table: Table, modifier: Modifier = Modifier, look: MapLook = MapLook
             sketch = sketch,
             changed = { sketched++ },
             upright = upright,
+            hasPicture = picture != null,
+            choosePicture = { choosePicture.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+            removePicture = { pictures.remove(pictureKey); picture = null },
             modifier = if (upright) Modifier.align(Alignment.CenterEnd).padding(8.dp).verticalScroll(rememberScrollState())
             else Modifier.align(Alignment.TopCenter).padding(8.dp).horizontalScroll(rememberScrollState()),
         )
@@ -253,16 +279,41 @@ private fun DrawScope.drawTable(
     pulse: Float,
     ruler: Pair<Cell, Cell>?,
     sketch: Sketch,
+    picture: ImageBitmap?,
 ) {
     val fight = table.fight; val map = fight.map; val s = cam.cell
     fun corner(c: Cell) = Offset(cam.origin.x + c.x * s, cam.origin.y + c.y * s)
     val square = Size(s, s)
     val visible = table.visible; val explored = table.explored
 
+    // The picture goes down first, under everything; fog is laid over it square by square below.
+    if (picture != null) {
+        val cut = Backdrop.crop(picture.width, picture.height, map.width, map.height)
+        drawImage(
+            picture,
+            srcOffset = IntOffset(cut.x, cut.y), srcSize = IntSize(cut.width, cut.height),
+            dstOffset = IntOffset(cam.origin.x.roundToInt(), cam.origin.y.roundToInt()),
+            dstSize = IntSize((map.width * s).roundToInt(), (map.height * s).roundToInt()),
+            filterQuality = FilterQuality.Medium,
+        )
+    }
+
     for (c in map.cells()) {
         val p = corner(c)
         if (p.x > size.width || p.y > size.height || p.x + s < 0 || p.y + s < 0) continue
-        if (c !in explored || (!look.remembered && c !in visible)) continue
+        if (c !in explored || (!look.remembered && c !in visible)) {
+            // Unseen squares stay hidden, picture or not.
+            if (picture != null) drawRect(Ink.Night, p, Size(s + 1f, s + 1f))
+            continue
+        }
+        if (picture != null) {
+            // The picture shows the walls and the ground; only the light and the grid go over it.
+            val shade = Backdrop.shade(map.lightAt(c))
+            if (shade > 0f) drawRect(Color.Black.copy(alpha = shade), p, square)
+            if (look.grid && map.terrainAt(c) != Terrain.WALL) drawRect(Color.Black.copy(alpha = 0.2f), p, square, style = Stroke(1f))
+            if (c !in visible) drawRect(Ink.Night.copy(alpha = 0.62f), p, square)
+            continue
+        }
         drawRect(when (map.lightAt(c)) { Light.BRIGHT -> firelit; Light.DIM -> moonlit; Light.DARK -> unlit }, p, square)
         when (map.terrainAt(c)) {
             Terrain.WALL -> drawRect(stone, p, square)

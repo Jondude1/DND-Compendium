@@ -18,6 +18,8 @@ data class MapLook(
     val remembered: Boolean = true,
     /** Pulsing turn ring and flickering flames. */
     val motion: Boolean = true,
+    /** Draw a map's picture under the grid, when one has been chosen. */
+    val pictures: Boolean = true,
 )
 
 @Serializable
