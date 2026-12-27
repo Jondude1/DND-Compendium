@@ -64,6 +64,7 @@ class FightViews(private val sharedVision: Boolean = true, private val showAllyH
                 )
             }
         }
+        val seen = (0 until map.height).map { y -> buildString { for (x in 0 until map.width) append(if (Cell(x, y) in seenNow) 'v' else 'm') } }
         val hero = state.find(heroId)
         val tokens = state.combatants.filter { !it.dead && knows(state, heroId, it) }.map { c ->
             val ally = hero != null && c.side == hero.side
@@ -85,7 +86,7 @@ class FightViews(private val sharedVision: Boolean = true, private val showAllyH
         val order = state.order.filter { it in knownIds }
         val current = state.current.id.takeIf { it in knownIds } ?: UNSEEN
         return Built(
-            MapView(map.name, map.width, map.height, terrain, light),
+            MapView(map.name, map.width, map.height, terrain, light, seen),
             tokens,
             TurnView(state.round, order, current),
         ) to known

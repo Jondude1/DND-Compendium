@@ -5,7 +5,7 @@ solo or with friends. You take the DM's chair or a player's chair, friends join 
 a website, and AI fills every empty seat. The app runs the rules, the dice and the
 map, and keeps the campaign straight in its own database.
 
-**Status:** building step 1 of 9, the rules and dice. There is no app to install yet.
+**Status:** the first version of the app is in [Releases](https://github.com/Jondude1/DND-Compendium/releases/latest): one full fight, as a hero or as the DM. After the first install it updates itself.
 
 | Step | What it adds |
 | --- | --- |

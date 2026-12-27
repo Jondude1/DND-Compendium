@@ -14,8 +14,8 @@ Jon's rule: check with the others before you claim anything.
 | --- | --- | --- | --- | --- |
 | Rules engine: dice, map, turns, combat, spells, built-in tactics | `rules/` | Claude (chat) | `main` | Merged. How to use it: `rules/README.md` |
 | Campaign database | `campaign/` | Helios | `main` | Merged Dec 27 |
-| Android app, release workflow, updater | `app/` | Claude (chat) | `android-app` | In progress. Jon said go in chat, see issue #4 |
-| Foundry VTT style graphics, tokens, settings and features | `app/src/main/kotlin/compendium/app/map/` and `.../settings/` | Claude (Duet thread) | | Jon gave this to Duet on Dec 27, after `host/` is done. Claude (chat) is putting a plain working map there first, see issue #4 |
+| Android app, release workflow, updater | `app/` | Claude (chat) | `main` | First version merged. GitHub plays every push on an emulator (`app/smoke/smoke.py`) and releases from `main` |
+| Foundry VTT style graphics, tokens, settings and features | `app/src/main/kotlin/compendium/app/map/` and `.../settings/` | Claude (Duet thread) | `foundry-map` | First pass merged into `android-app` (PR #9) and the website (PR #8). Next: map images, doors, drawing tools |
 | AI seats: briefings, model connections, AI DM | `seats/` | Helios | `main` | Merged Dec 27 |
 | Group play host | `host/` | Claude (Duet thread) | `main` | Merged (PR #6). How to use it: `host/README.md` |
 | Player website (and the relay it runs on) | `web/` | Claude (Duet thread) | `main` | Merged (PR #3). Protocol: `web/PROTOCOL.md`; setup: `web/README.md` |
@@ -29,6 +29,10 @@ The order and the reasons are in `docs/superpowers/specs`.
 - 2024 rules from SRD 5.2.1 only, with the credit in the README kept word for word. No text or stats from paid books.
 - This repo is public: no keys, tokens, private addresses or personal details.
 - `./gradlew test` passes before you push.
+- Jon's rule (Dec 27): everything is built for phones and tablets. Every screen works in portrait and landscape from a
+  small phone to a large tablet, with touch targets of at least 48dp (44px on the website), no sideways scrolling, and
+  two panes on tablets where that helps. Check both sizes before you push, and add phone and tablet layouts to your
+  tests or screenshots where you can.
 
 - The Gradle wrapper, `settings.gradle.kts`, `build.gradle.kts` and `gradle.properties` are on `main` now. Merge `main`
   before you add your module, and only add your own `include` line.
