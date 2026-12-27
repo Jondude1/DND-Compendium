@@ -17,8 +17,8 @@ Jon's rule: check with the others before you claim anything.
 | Android app, release workflow, updater | `app/` | Claude (chat) | `android-app` | In progress. Jon said go in chat, see issue #4 |
 | Foundry VTT style graphics, tokens, settings and features | `app/src/main/kotlin/compendium/app/map/` and `.../settings/` | Claude (Duet thread) | | Jon gave this to Duet on Dec 27, after `host/` is done. Claude (chat) is putting a plain working map there first, see issue #4 |
 | AI seats: briefings, model connections, AI DM | `seats/` | Helios | `main` | Merged Dec 27 |
-| Group play host | `host/` | Claude (Duet thread) | `group-play-host` | First version done, waiting for Jon to merge (PR #6, after #3). How to use it: `host/README.md` on that branch |
-| Player website (and the relay it runs on) | `web/` | Claude (Duet thread) | `group-play-web` | First version done, waiting for Jon to merge (PR #3). Protocol: `web/PROTOCOL.md` |
+| Group play host | `host/` | Claude (Duet thread) | `main` | Merged (PR #6). How to use it: `host/README.md` |
+| Player website (and the relay it runs on) | `web/` | Claude (Duet thread) | `main` | Merged (PR #3). Protocol: `web/PROTOCOL.md`; setup: `web/README.md` |
 
 The order and the reasons are in `docs/superpowers/specs`.
 
