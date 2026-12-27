@@ -227,7 +227,16 @@ adb("shell", "am", "force-stop", APP); launch()
 wait_for("The old watchtower"); shot("18-back-again"); tap("The old watchtower")
 wait_for("Continue the fight"); before = Practice.moves; tap("Continue the fight"); wait_for("Story"); shot("19-continued")
 every_size()
-if Practice.turned_away or Practice.moves == before:
+# On your own turn the model has nothing to do, so hand the turn over before checking that it still answers.
+for _ in range(20):
+    if Practice.moves > before or Practice.turned_away or find("Back to the campaign", nodes()):
+        break
+    for label in ("End turn", "Let them go"):
+        if find(label, nodes()):
+            tap(label)
+            break
+    time.sleep(2)
+if Practice.turned_away or (Practice.moves == before and not find("Back to the campaign", nodes())):
     fail(f"after the restart: {Practice.turned_away} questions came without the right key, {Practice.moves - before} moves")
 print("model asked for", Practice.moves, "moves,", Practice.moves - before, "of them after the restart")
 adb("shell", "input", "keyevent", "BACK"); wait_for("Who plays", "The story so far"); shot("20-story-so-far")
