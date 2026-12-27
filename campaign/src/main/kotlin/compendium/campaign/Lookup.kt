@@ -35,22 +35,36 @@ fun CampaignDb.contextFor(heroId: String, placeId: String? = null): SceneContext
     )
 }
 
-/** A plain-words recap of the last [count] timeline entries, oldest first. */
-fun CampaignDb.recap(count: Int): List<String> =
-    entries.takeLast(count).map { entry -> describe(entry.change) }
+/**
+ * A plain-words recap of the last [count] timeline entries, oldest first.
+ *
+ * A fact's words are knowledge, like the fact itself: with a [viewerId],
+ * a fact's text is only told to a viewer who knows that fact — everyone
+ * else just hears that something was learned. With no [viewerId] (the
+ * DM's own view) everything is told.
+ */
+fun CampaignDb.recap(count: Int, viewerId: String? = null): List<String> =
+    entries.takeLast(count).map { entry -> describe(entry.change, viewerId) }
 
-private fun describe(change: Change): String = when (change) {
+private fun describe(change: Change, viewerId: String?): String = when (change) {
     is Change.AddHero -> "${change.hero.name} joined the campaign (${change.hero.className}, level ${change.hero.level})"
     is Change.AddPerson -> "Met ${change.person.name}"
     is Change.AddPlace -> "Reached ${change.place.name}"
     is Change.AddQuest -> "Quest taken: ${change.quest.title}"
     is Change.AddItem -> "Gained ${change.item.name}"
-    is Change.AddFact -> "Learned: ${change.fact.text}"
+    is Change.AddFact ->
+        if (viewerId == null || viewerId in change.fact.knownBy) "Learned: ${change.fact.text}"
+        else "Something was learned"
     is Change.MoveItem -> "An item changed hands"
     is Change.AdvanceQuest -> "Quest advanced: ${change.stage}"
     is Change.FinishQuest -> "Quest ${change.status.name.lowercase()}"
     is Change.TeachFact -> "A fact was shared"
-    is Change.SupersedeFact -> "Something once believed turned out wrong: ${change.newFact.text}"
+    is Change.SupersedeFact ->
+        if (viewerId == null || viewerId in change.newFact.knownBy) {
+            "Something once believed turned out wrong: ${change.newFact.text}"
+        } else {
+            "Something once believed turned out wrong"
+        }
     is Change.SetHeroLevel -> "A hero reached level ${change.level}"
     is Change.AdjustGold -> if (change.delta >= 0) "Gained ${change.delta} gold" else "Spent ${-change.delta} gold"
     is Change.NoteScene -> "${change.title}: ${change.summary}"

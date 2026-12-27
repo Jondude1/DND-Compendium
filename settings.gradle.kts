@@ -19,3 +19,4 @@ dependencyResolutionManagement {
 rootProject.name = "dnd-compendium"
 include(":rules")
 include(":campaign")
+include(":seats")

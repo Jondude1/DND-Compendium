@@ -61,6 +61,18 @@ class LookupTest {
     }
 
     @Test
+    fun recapHidesFactWordsFromThoseWhoNeverLearnedThem() {
+        val db = db()
+        val forHelen = db.recap(20, viewerId = "helen").joinToString("\n")
+        assertTrue("The tower is haunted" in forHelen)
+        assertTrue("resistance" !in forHelen)
+        val forSpool = db.recap(20, viewerId = "spool").joinToString("\n")
+        assertTrue("resistance" in forSpool)
+        // The DM's unfiltered recap tells everything.
+        assertTrue("resistance" in db.recap(20).joinToString("\n"))
+    }
+
+    @Test
     fun recapTellsTheRecentStoryInPlainWords() {
         val db = db()
         val lines = db.recap(2)
