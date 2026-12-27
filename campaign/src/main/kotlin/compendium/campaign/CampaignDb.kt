@@ -169,6 +169,26 @@ class CampaignDb private constructor(
             }
 
             is Change.NoteScene -> null
+
+            is Change.RecordFight -> when {
+                change.record.fightId.isBlank() -> "A recorded fight needs an id"
+                change.record.title.isBlank() -> "A recorded fight needs a title"
+                change.record.fightJson.isBlank() -> "A recorded fight needs its saved fight state"
+                change.record.fightJson.length > MAX_FIGHT_JSON ->
+                    "That fight state is too large to keep (over $MAX_FIGHT_JSON characters)"
+                !isJson(change.record.fightJson) -> "That fight state is not valid JSON"
+                else -> null
+            }
+        }
+
+        /** The largest saved fight state campaign will keep: the table protocol's 1 MB frame limit. */
+        private const val MAX_FIGHT_JSON: Int = 1_000_000
+
+        private fun isJson(text: String): Boolean = try {
+            Json.parseToJsonElement(text)
+            true
+        } catch (e: Exception) {
+            false
         }
 
         /** Apply a change that [validate] has already cleared. */
@@ -207,6 +227,7 @@ class CampaignDb private constructor(
                 }),
             )
             is Change.NoteScene -> state
+            is Change.RecordFight -> state.copy(fights = state.fights + change.record)
         }
     }
 }

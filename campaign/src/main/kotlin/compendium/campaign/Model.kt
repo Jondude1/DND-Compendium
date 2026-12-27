@@ -76,6 +76,23 @@ data class Fact(
     val superseded: Boolean = false,
 )
 
+/**
+ * A fight the rules engine ran, kept with the campaign.
+ *
+ * [fightJson] is the rules module's own saved form of its fight state,
+ * stored word for word and never picked apart here: `rules` owns fights,
+ * campaign owns the record of them. Saving one mid-fight is fine; the
+ * newest record for a [fightId] is the one to resume from.
+ */
+@Serializable
+data class FightRecord(
+    val fightId: String,
+    val title: String,
+    /** What happened, in plain words: who won, who fell, what it cost. */
+    val summary: String,
+    val fightJson: String,
+)
+
 /** An immutable snapshot of everything true in the campaign right now. */
 @Serializable
 data class CampaignState(
@@ -85,7 +102,10 @@ data class CampaignState(
     val quests: Map<String, Quest> = emptyMap(),
     val items: Map<String, Item> = emptyMap(),
     val facts: Map<String, Fact> = emptyMap(),
+    val fights: List<FightRecord> = emptyList(),
 ) {
+    /** The newest saved record of a fight, or null when that fight was never recorded. */
+    fun latestFight(fightId: String): FightRecord? = fights.lastOrNull { it.fightId == fightId }
     /** Every id a hero, person or place can be referenced by. */
     fun holderExists(id: String): Boolean =
         id == Item.PARTY || id in heroes || id in people || id in places

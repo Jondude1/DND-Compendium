@@ -76,6 +76,14 @@ sealed interface Change {
     @Serializable
     @SerialName("noteScene")
     data class NoteScene(val title: String, val summary: String) : Change
+
+    /**
+     * Save a fight the rules engine ran (or is still running) into the
+     * campaign record. The fight's own saved JSON is stored untouched.
+     */
+    @Serializable
+    @SerialName("recordFight")
+    data class RecordFight(val record: FightRecord) : Change
 }
 
 /** One accepted change, with its place in the timeline. */

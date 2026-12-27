@@ -54,4 +54,5 @@ private fun describe(change: Change): String = when (change) {
     is Change.SetHeroLevel -> "A hero reached level ${change.level}"
     is Change.AdjustGold -> if (change.delta >= 0) "Gained ${change.delta} gold" else "Spent ${-change.delta} gold"
     is Change.NoteScene -> "${change.title}: ${change.summary}"
+    is Change.RecordFight -> "Fight: ${change.record.title} — ${change.record.summary}"
 }
