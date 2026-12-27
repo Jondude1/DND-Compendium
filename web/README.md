@@ -31,7 +31,10 @@ npm run sim             # a local relay and the stand-in host; prints an invite 
 
 ## Checks
 
-`npm run check` runs the type check, the tests and both builds. The **Player website** workflow
+`npm run check` runs the type check, the tests and both builds. `npm run e2e` (after
+`npx playwright install chromium` and `npm run build:client`) plays the site at phone and tablet
+sizes in portrait and landscape, checks that nothing scrolls sideways and that buttons are big
+enough to tap, and saves screenshots. The **Player website** workflow
 runs the same on every pull request and push that touches `web/`.
 
 ## Releases
