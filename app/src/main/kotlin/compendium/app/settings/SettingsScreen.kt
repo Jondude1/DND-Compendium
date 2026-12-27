@@ -24,6 +24,16 @@ fun SettingsScreen(prefs: Prefs, change: (Prefs) -> Unit, updater: Updater, onBa
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { for (p in Pace.entries) ChoiceButton(p.label, chosen = p == prefs.pace) { change(prefs.copy(pace = p)) } }
     Switcher("Still dice", "Show results straight away, without the roll", prefs.calm) { change(prefs.copy(calm = it)) }
     Rule()
+    Text("Map", style = Type.heading)
+    val look = prefs.map
+    fun set(next: MapLook) = change(prefs.copy(map = next))
+    Switcher("Grid lines", "Draw the squares", look.grid) { set(look.copy(grid = it)) }
+    Switcher("Token names", "Show names under tokens", look.names) { set(look.copy(names = it)) }
+    Switcher("High contrast", "Bolder token colours and outlines", look.contrast) { set(look.copy(contrast = it)) }
+    Switcher("Remembered places", "Keep places you've seen on the map, dimmed", look.remembered) { set(look.copy(remembered = it)) }
+    Switcher("Moving light", "Pulse the turn ring and flicker the flames", look.motion) { set(look.copy(motion = it)) }
+    Text("Press and hold on the map, then drag, to measure a distance.", style = Type.small)
+    Rule()
     Text("Credits", style = Type.heading)
     Text(RULES_CREDIT)
     Text("The rules are compatible with fifth edition. This app is not made or endorsed by Wizards of the Coast.", style = Type.small)

@@ -81,7 +81,7 @@ private fun Home(state: AppState, updater: Updater) = Column(
 /** A titled page that scrolls. */
 @Composable
 fun Page(title: String, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) = Column(
-    Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp),
+    Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally,
 ) {
     Column(Modifier.widthIn(max = 620.dp), Arrangement.spacedBy(14.dp)) {
         QuietButton("Back", onClick = onBack)
@@ -96,7 +96,7 @@ fun SetupScreen(onBack: () -> Unit, begin: (Setup) -> Unit) = Page("New fight", 
     var mine by remember { mutableStateOf(setOf("fighter")) }
     var house by remember { mutableStateOf(HouseRules()) }
     Text("Your chair", style = Type.heading)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ChoiceButton("Play a hero", chosen = !dm) { dm = false }
         ChoiceButton("Be the DM", chosen = dm) { dm = true }
     }
