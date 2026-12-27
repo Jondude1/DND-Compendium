@@ -25,11 +25,11 @@ class AppState(dir: File, private val background: (() -> Unit) -> Unit) {
     private val prefsFile = PrefsFile(dir)
     var prefs by mutableStateOf(prefsFile.load()); private set
     var screen by mutableStateOf(Screen.HOME)
-    var table by mutableStateOf<Table?>(saves.load()?.let { Table.open(it, ::keep) }); private set
+    var table by mutableStateOf<Table?>(saves.load()?.let { Table.open(it, save = ::keep) }); private set
 
     private fun keep(saved: SavedTable) = background { saves.save(saved) }
     fun change(p: Prefs) { prefs = p; background { prefsFile.save(p) } }
-    fun begin(setup: Setup) { table = Table.start(setup, ::keep).also { it.saveNow() }; screen = Screen.TABLE }
+    fun begin(setup: Setup) { table = Table.start(setup, save = ::keep).also { it.saveNow() }; screen = Screen.TABLE }
     fun leaveTable() { if (table?.fight?.winner != null) { table = null; background { saves.clear() } }; screen = Screen.HOME }
 
     /** Returns false when there is nowhere further back to go. */

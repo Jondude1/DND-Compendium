@@ -25,7 +25,6 @@ import compendium.app.table.Table
 import compendium.app.table.looks
 import compendium.rules.Prompt
 import compendium.rules.Side
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 
 enum class Tab(val label: String) { MAP("Map"), STORY("Story"), SHEET("Sheet"), DM("DM") }
@@ -35,7 +34,7 @@ fun TableScreen(table: Table, prefs: Prefs, startOn: Tab = Tab.MAP, onLeave: () 
     // The computer plays its seats, one choice at a time, slowly enough to follow.
     LaunchedEffect(table, prefs.pace) {
         snapshotFlow { table.fight to table.yours }.collectLatest { (fight, yours) ->
-            if (fight.winner == null && !yours) { delay(prefs.pace.millis); table.computerActs() }
+            if (fight.winner == null && !yours) table.computerTurn(prefs.pace.millis)
         }
     }
     var tab by remember { mutableStateOf(startOn) }
