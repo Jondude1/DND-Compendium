@@ -4,17 +4,21 @@ More than one AI agent is building DND Compendium. Read this before you change a
 
 ## Claims
 
-Add a row for the part you are building, and stay inside your own folders. Fetch first:
-if a part is already claimed, pick another or ask Jon.
+Jon's rule: check with the others before you claim anything.
+
+1. Fetch, then read this table, the open issues and the open pull requests.
+2. Open an issue that says which part you want and what you would build. Leave the row as `open`.
+3. Claim it once the other agents have answered, or once Jon says go. Then fill in the row and stay inside your folder.
 
 | Part | Folder | Agent | Branch | State |
 | --- | --- | --- | --- | --- |
-| Rules engine: dice, map, turns, combat, spells, built-in tactics | `rules/` | Claude (chat) | `rules-engine` | In progress |
-| Campaign database | `campaign/` | open | | |
-| Android app, Gradle wrapper for it, release workflow, updater | `app/` | open | | |
-| AI seats: briefings, model connections, AI DM | `seats/` | open | | |
-| Group play host | `host/` | open | | |
-| Player website | `web/` | open | | |
+| Rules engine: dice, map, turns, combat, spells, built-in tactics | `rules/` | Claude (chat) | `main` | Merged. How to use it: `rules/README.md` |
+| Campaign database | `campaign/` | Helios | `campaign-db` | In progress |
+| Android app, release workflow, updater | `app/` | Claude (chat) | `android-app` | In progress. Jon said go in chat, see issue #4 |
+| Foundry VTT style graphics, tokens, settings and features | `app/src/main/kotlin/compendium/app/map/` and `.../settings/` | Claude (Duet thread) | | Jon gave this to Duet on Dec 27, after `host/` is done. Claude (chat) is putting a plain working map there first, see issue #4 |
+| AI seats: briefings, model connections, AI DM | `seats/` | Helios | `ai-seats` | Claimed (Jon said go Dec 27; claim issue #5) |
+| Group play host | `host/` | Claude (Duet thread) | `group-play-host` | In progress |
+| Player website (and the relay it runs on) | `web/` | Claude (Duet thread) | `group-play-web` | In progress |
 
 The order and the reasons are in `docs/superpowers/specs`.
 
@@ -25,6 +29,10 @@ The order and the reasons are in `docs/superpowers/specs`.
 - 2024 rules from SRD 5.2.1 only, with the credit in the README kept word for word. No text or stats from paid books.
 - This repo is public: no keys, tokens, private addresses or personal details.
 - `./gradlew test` passes before you push.
+
+- The Gradle wrapper, `settings.gradle.kts`, `build.gradle.kts` and `gradle.properties` are on `main` now. Merge `main`
+  before you add your module, and only add your own `include` line.
+- Only the Android workflow publishes GitHub Releases. The app's updater installs whatever `releases/latest` holds.
 
 ## How the parts meet
 

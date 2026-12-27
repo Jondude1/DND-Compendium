@@ -53,6 +53,16 @@ can undo the last step. Players cannot, even when the DM is an AI.
 | campaign | The database, change checks, lookups, recaps, rewind, backups |
 | app | Screens, map, dice, settings, updater |
 
+## Character manager (Jon confirmed these on Dec 27)
+
+- Full hero sheets that also track companions, custom projects and infusions. A companion has its own small sheet
+  and acts in fights. The Artificer isn't in the free rules, so infusions come in as custom content.
+- Plain-language updates: "I drank my last potion and gained 40 gold" becomes a list of proposed sheet changes.
+  The player confirms them, and the campaign database checks and saves them like any other change.
+- A session scribe that writes up each session from the timeline, with names, loot, promises and open questions.
+- A roll log for every die, with the math.
+- Items the DM invents, including one-use items and decks that draw a random event.
+
 ## Group play
 
 The DM's device hosts; friends join from a static website with an invite, a name and
