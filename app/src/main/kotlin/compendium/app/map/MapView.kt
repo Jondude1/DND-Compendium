@@ -94,8 +94,11 @@ fun MapView(table: Table, modifier: Modifier = Modifier) {
         LaunchedEffect(focus.id, focus.at) {
             if (!camera.shows(focus.centre())) {
                 val from = camera.origin
-                val to = camera.held(Offset(camera.view.width / 2 - focus.centre().x * camera.cell, camera.view.height / 2 - focus.centre().y * camera.cell))
-                Animatable(0f).animateTo(1f) { camera.origin = from + (to - from) * value }
+                // Worked out afresh each frame, because the panel below can change the map's size on the way.
+                Animatable(0f).animateTo(1f) {
+                    val to = Offset(camera.view.width / 2 - focus.centre().x * camera.cell, camera.view.height / 2 - focus.centre().y * camera.cell)
+                    camera.origin = camera.held(from + (to - from) * value)
+                }
             }
         }
         Canvas(
