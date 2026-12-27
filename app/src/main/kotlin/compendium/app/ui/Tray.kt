@@ -11,11 +11,13 @@ import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import compendium.app.ai.Verdict
 import compendium.app.table.*
 import compendium.rules.*
 import kotlin.math.roundToInt
@@ -26,16 +28,18 @@ fun Tray(table: Table, modifier: Modifier = Modifier, onLeave: () -> Unit, scrol
     val fight = table.fight
     Column(modifier.fillMaxWidth().background(Ink.Moss).then(if (scrolls) Modifier.verticalScroll(rememberScrollState()) else Modifier).padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         table.notice?.let { Text(it, Modifier.clickable { table.dismissNotice() }, style = Type.body.copy(color = Ink.Ember)) }
+        if (fight.winner == null) table.trouble?.let { Text("$it The built-in tactics are playing for now.", style = Type.small.copy(color = Ink.Ember)) }
         val prompt = fight.prompt
         val selected = table.selected?.let { id -> table.shown.find { it.id == id } }
         when {
             fight.winner != null -> Ending(table, onLeave)
             prompt != null && table.yours -> Question(table, prompt)
+            table.stunt != null -> StuntCard(table)
             table.choosing != null -> Aiming(table)
             table.route != null -> MoveCard(table)
             selected != null -> CreatureCard(table, selected)
             table.yours -> Buttons(table)
-            else -> Text("${table.shown.find { it.id == fight.deciding.id }?.name ?: "Someone out of sight"} is acting", style = Type.body.copy(color = Ink.Ash))
+            else -> Text("${table.shown.find { it.id == fight.deciding.id }?.name ?: "Someone out of sight"} is ${if (table.thinking) "thinking" else "acting"}", style = Type.body.copy(color = Ink.Ash))
         }
     }
 }
@@ -47,7 +51,7 @@ private fun Ending(table: Table, onLeave: () -> Unit) {
     val up = table.fight.combatants.filter { it.side == Side.HEROES && it.standing }
     Text(if (won) "The heroes won in ${table.fight.round} rounds. Still standing: ${up.joinToString { it.name }}." else "The last hero fell in round ${table.fight.round}.")
     FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        MainButton("Back to the start", onClick = onLeave)
+        MainButton("Back to the campaign", onClick = onLeave)
         if (table.canUndo) QuietButton("Undo") { table.undo() }
     }
 }
@@ -169,7 +173,45 @@ private fun CreatureCard(table: Table, c: Combatant) {
     }
 }
 
-private enum class Shelf { NONE, SPELLS, MORE }
+/** What the DM says about something you want to try. Nothing is spent until you go for it. */
+@Composable
+private fun StuntCard(table: Table) {
+    val stunt = table.stunt ?: return
+    Text("“${stunt.words}”", style = Type.heading)
+    when (val v = stunt.verdict) {
+        null -> Text("The DM is thinking it over", style = Type.body.copy(color = Ink.Ash))
+        is Verdict.Allowed -> {
+            if (v.because.isNotEmpty()) Text(v.because)
+            val bonus = table.fight.current.stats.skill(v.ruling.skill)
+            Text("${v.ruling.skill.label} check, DC ${v.ruling.dc}. You add ${if (bonus < 0) "$bonus" else "+$bonus"}.", style = Type.strong)
+            Text(v.ruling.outcome { table.fight.find(it)?.name ?: it } + " It takes your action either way.", style = Type.small)
+        }
+        is Verdict.No -> Text(v.why)
+        is Verdict.Trouble -> Text(v.why, style = Type.body.copy(color = Ink.Ember))
+    }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        when (stunt.verdict) {
+            is Verdict.Allowed -> MainButton("Go for it") { table.tryStunt() }
+            is Verdict.Trouble -> MainButton("Ask again") { table.askStunt(stunt.words) }
+            else -> Unit
+        }
+        QuietButton(if (stunt.verdict is Verdict.Allowed) "Think again" else "Back") { table.dropStunt() }
+    }
+}
+
+@Composable
+private fun StuntForm(table: Table, close: () -> Unit) {
+    var words by rememberSaveable { mutableStateOf("") }
+    Text("Try a stunt", style = Type.heading)
+    Text("Say what you want to do. The DM picks the skill, how hard it is and what it does, and you decide after that.", style = Type.small)
+    Field("What do you do?", words, hint = "Kick the brazier over at the wolf", lines = 3) { words = it.take(200) }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        MainButton("Ask the DM", enabled = words.isNotBlank()) { close(); table.askStunt(words) }
+        QuietButton("Cancel", onClick = close)
+    }
+}
+
+private enum class Shelf { NONE, SPELLS, MORE, STUNT }
 
 @Composable
 private fun Buttons(table: Table) {
@@ -188,11 +230,14 @@ private fun Buttons(table: Table) {
         val done = fight.turn.actions == 0 && fight.turn.attacksLeft == 0
         if (done) MainButton("End turn") { table.act(Action.EndTurn) } else QuietButton("End turn") { table.act(Action.EndTurn) }
     }
+    if (shelf == Shelf.STUNT) { StuntForm(table) { shelf = Shelf.NONE }; return }
+    val stuntOff = table.stuntOff
     fun press(o: Option) { if (o.off != null) table.explain(o.off) else o.choosing?.let(table::choose) ?: o.action?.let(table::act) }
     if (shelf == Shelf.NONE) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for (o in table.options) if (o.group == Option.Group.ATTACK || o.label == "Stand up") ChoiceButton(o.label, off = o.off != null) { press(o) }
         if (c.stats.casting != null) ChoiceButton("Spells") { shelf = Shelf.SPELLS }
         for (o in table.options) if (o.group == Option.Group.FEATURE && o.off == null) ChoiceButton(o.label) { press(o) }
+        if (stuntOff == null) ChoiceButton("Try a stunt") { shelf = Shelf.STUNT }
         ChoiceButton("More") { shelf = Shelf.MORE }
     } else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         QuietButton("Back") { shelf = Shelf.NONE }
@@ -208,6 +253,7 @@ private fun Buttons(table: Table) {
             }
         } else FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             for (o in table.options.filter { it.group == Option.Group.BASIC || it.group == Option.Group.FEATURE }) ChoiceButton(o.label, off = o.off != null) { press(o) }
+            if (stuntOff != null && !table.youAreDm) ChoiceButton("Try a stunt", off = true) { table.explain(stuntOff) }
         }
     }
 }

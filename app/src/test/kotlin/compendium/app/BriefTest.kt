@@ -32,6 +32,8 @@ class BriefTest {
 
     @Test fun `seats without a model are left to the tactics`() {
         assertNull(mind(ScriptedWeb()).question(moment("cleric"), emptyList()))
+        val removed = AiMind(Models(createTempDirectory("m").toFile(), PlainVault(), ScriptedWeb()), { setup }, { db })
+        assertNull(removed.question(moment("rogue"), emptyList()))
     }
 
     @Test fun `a server that is down is left alone for a while, so turns don't crawl`() {

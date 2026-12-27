@@ -26,7 +26,7 @@ class CompendiumApp : Application() {
 }
 
 class Holder(app: Application) : AndroidViewModel(app) {
-    val state = AppState(File(app.filesDir, "table")) { work -> (app as CompendiumApp).files.execute(work) }
+    val state = AppState(File(app.filesDir, "table"), PhoneVault(File(app.noBackupFilesDir, "keys"))) { work -> (app as CompendiumApp).files.execute(work) }
     val updater = AndroidUpdater(app)
 }
 

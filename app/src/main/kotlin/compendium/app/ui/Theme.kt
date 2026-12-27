@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -17,6 +19,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -107,3 +114,16 @@ fun Rule(modifier: Modifier = Modifier) = HorizontalDivider(modifier, 1.dp, Ink.
 fun HpBar(share: Float, modifier: Modifier = Modifier, height: Dp = 6.dp) = Box(modifier.height(height).clip(RoundedCornerShape(height / 2)).background(Ink.Night)) {
     Box(Modifier.fillMaxHeight().fillMaxWidth(share.coerceIn(0f, 1f)).background(if (share > 0.5f) Ink.Leaf else if (share > 0.25f) Ink.Ember else Ink.Madder))
 }
+
+/** Somewhere to type. A [secret] is hidden and kept away from the keyboard's suggestions. */
+@Composable
+fun Field(label: String, text: String, modifier: Modifier = Modifier, hint: String? = null, secret: Boolean = false, address: Boolean = false, lines: Int = 1, onDone: (() -> Unit)? = null, change: (String) -> Unit) = OutlinedTextField(
+    text, change, modifier.fillMaxWidth(), textStyle = Type.body, label = { Text(label, style = Type.small) }, placeholder = hint?.let { { Text(it, style = Type.body.copy(color = Ink.Ash)) } },
+    singleLine = lines == 1, maxLines = lines, visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
+    keyboardOptions = KeyboardOptions(
+        capitalization = if (secret || address) KeyboardCapitalization.None else KeyboardCapitalization.Sentences, autoCorrectEnabled = !secret && !address,
+        keyboardType = if (secret) KeyboardType.Password else if (address) KeyboardType.Uri else KeyboardType.Text, imeAction = if (onDone != null) ImeAction.Done else ImeAction.Default,
+    ),
+    keyboardActions = KeyboardActions(onDone = { onDone?.invoke() }),
+    colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Ink.Bone, unfocusedTextColor = Ink.Bone, focusedBorderColor = Ink.Ember, unfocusedBorderColor = Ink.Lichen, cursorColor = Ink.Ember, focusedLabelColor = Ink.Ember, unfocusedLabelColor = Ink.Ash),
+)

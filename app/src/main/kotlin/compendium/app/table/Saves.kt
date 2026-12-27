@@ -3,7 +3,7 @@ package compendium.app.table
 import java.io.File
 
 /**
- * Keeps the current fight in one file. The campaign database takes this over later.
+ * Keeps the fight under way in one file. When it is over, it moves into the campaign database.
  * A save is written beside the old one and then swapped in, so a crash can't leave half a file.
  */
 class Saves(private val dir: File) {

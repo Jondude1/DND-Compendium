@@ -1,5 +1,5 @@
 """Plays the installed app on an emulator the way a person would, and fails if anything is missing or crashes."""
-import os, re, subprocess, sys, time
+import http.server, json, os, re, subprocess, sys, threading, time
 import xml.etree.ElementTree as ET
 
 APP = "com.jondude1.dndcompendium"
@@ -32,6 +32,56 @@ def find(label, tree):
             if x2 > x1 and y2 > y1:
                 return (x1 + x2) // 2, (y1 + y2) // 2
     return None
+
+
+def said(words, tries=8):
+    """Waits until some text on screen contains [words]."""
+    for _ in range(tries):
+        hits = [n.get("text") for n in nodes() if words in (n.get("text") or "")]
+        if hits:
+            return hits[0]
+        time.sleep(1.5)
+    return None
+
+
+def fill(which, words):
+    """Types into the [which]th box on the page, counting from 0."""
+    boxes = [n for n in nodes() if n.get("class") == "android.widget.EditText"]
+    if len(boxes) <= which:
+        fail(f"wanted box {which}, saw {len(boxes)}")
+    x1, y1, x2, y2 = map(int, re.findall(r"\d+", boxes[which]["bounds"]))
+    adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2)); time.sleep(1)
+    adb("shell", "input", "text", words.replace(" ", "%s")); time.sleep(1)
+
+
+class Practice(http.server.BaseHTTPRequestHandler):
+    """A stand-in for an AI server, so the whole path is played without a key. It picks the first choice and talks a lot."""
+    moves, rulings = 0, 0
+
+    def answer(self, what):
+        body = json.dumps(what).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", str(len(body)))
+        self.end_headers(); self.wfile.write(body)
+
+    def do_GET(self):
+        self.answer({"object": "list", "data": [{"id": "practice-model"}]})
+
+    def do_POST(self):
+        asked = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        prompt = asked["messages"][-1]["content"]
+        if "How does it work?" in prompt:
+            Practice.rulings += 1
+            words = {"allowed": True, "skill": "Athletics", "dc": 5, "effect": "advantage", "target": "", "x": 0, "y": 0, "damage": "", "type": "", "terrain": "", "because": "The stones are loose."}
+        elif "Choose 2." in prompt:
+            words = {"choice": 2, "say": ""}
+        else:
+            Practice.moves += 1
+            words = {"choice": 1, "say": "Practice makes perfect"}
+        self.answer({"choices": [{"message": {"role": "assistant", "content": "Here you go: " + json.dumps(words)}, "finish_reason": "stop"}], "usage": {"prompt_tokens": 10, "completion_tokens": 5}})
+
+    def log_message(self, *a):
+        pass
 
 
 def crashed():
@@ -92,7 +142,7 @@ def every_size():
     """The same fight on a small phone and a tablet, upright and sideways."""
     for name, size, density in (("small-phone", "720x1280", 320), ("small-phone-sideways", "1280x720", 320), ("tablet", "1200x1920", 240), ("tablet-sideways", "1920x1200", 240)):
         adb("shell", "wm", "size", size); adb("shell", "wm", "density", str(density)); time.sleep(4)
-        wait_for("Story"); wait_for("End turn", "Strike", "Back to the start", seconds=120)
+        wait_for("Story"); wait_for("End turn", "Strike", "Back to the campaign", seconds=120)
         shot("size-" + name); check_buttons(density); print("fits:", name)
     adb("shell", "wm", "size", "reset"); adb("shell", "wm", "density", "reset"); time.sleep(4)
 
@@ -101,43 +151,74 @@ def launch():
     adb("shell", "am", "start", "-W", "-n", f"{APP}/compendium.app.android.MainActivity")
 
 
+threading.Thread(target=http.server.ThreadingHTTPServer(("0.0.0.0", 8123), Practice).serve_forever, daemon=True).start()
 adb("logcat", "-c")
 print(adb("install", "-r", sys.argv[1]))
 launch()
-wait_for("New fight"); shot("1-home")
-tap("Settings"); wait_for("Credits", "Updates"); shot("2-settings"); tap("Back")
+wait_for("New campaign"); shot("01-home")
+tap("Settings"); wait_for("Credits", "Updates"); shot("02-settings"); tap("Back")
 
-# As a player: start, let the computer play, take a turn.
-tap("New fight"); wait_for("Your chair"); shot("3-setup")
-tap("Start the fight", scroll=True)
-wait_for("Map"); shot("4-table")
-seen = wait_for("End turn", "Strike", "Back to the start", seconds=180); shot("5-your-turn")
+# Connect a model on this machine, which the emulator knows as 10.0.2.2.
+tap("AI players"); tap("My own server"); wait_for("Find its models")
+fill(1, "http://8.8.8.8/v1"); tap("Find its models", scroll=True)
+if not said("Use https"):
+    fail("plain http to the open internet wasn't refused")
+tap("Cancel", scroll=True); tap("My own server"); wait_for("Find its models")
+fill(1, "10.0.2.2:8123"); shot("03-server"); tap("Find its models", scroll=True)
+wait_for("practice-model"); shot("04-models"); tap("practice-model")
+if not said("Works.", tries=20):
+    fail("the connection test never passed")
+shot("05-connected"); tap("Back")
+
+# As a player: the model takes the other seats, and you take a turn.
+tap("New campaign"); wait_for("Your chair"); shot("06-setup")
+tap("Start the campaign", scroll=True); wait_for("Start the fight"); shot("07-campaign")
+tap("Give every computer seat to My server", scroll=True); shot("08-seats")
+for _ in range(3):
+    adb("shell", "input", "swipe", "500", "700", "500", "1700", "200")
+tap("Start the fight")
+wait_for("Map"); shot("09-table")
+seen = wait_for("End turn", "Strike", "Back to the campaign", seconds=240); shot("10-your-turn")
+if Practice.moves == 0:
+    fail("the model was never asked for a move")
 if seen == "End turn":
     # The sword may have nobody in range, and then the app says so instead.
     for weapon in ("Greatsword", "Javelin"):
         tap(weapon)
         if wait_for("Cancel", "Nobody is in range of the " + weapon + ".") == "Cancel":
-            shot("6-aiming"); tap("Cancel")
+            shot("11-aiming"); tap("Cancel")
             break
-    tap("More"); tap("Dodge"); shot("7-dodged")
-    tap("End turn")
-tap("Story"); shot("8-story"); tap("Sheet"); wait_for("Attacks", "Tamsin"); shot("9-sheet"); tap("Map")
+    tap("Try a stunt"); wait_for("Ask the DM"); fill(0, "I leap off the rubble"); shot("12-stunt"); tap("Ask the DM", scroll=True)
+    wait_for("Go for it"); shot("13-ruling"); tap("Go for it")
+    if Practice.rulings != 1:
+        fail(f"asked for {Practice.rulings} rulings, wanted 1")
+    tap("Story")
+    if not said("DM: Athletics, DC 5"):
+        fail("the ruling isn't in the story")
+    shot("14-story"); tap("Map"); tap("End turn")
+tap("Story")
+if not said("says, “Practice makes perfect”", tries=20):
+    fail("nobody said their line")
+shot("15-spoken"); tap("Sheet"); wait_for("Attacks", "Tamsin"); shot("16-sheet"); tap("Map")
 
 # Turning the phone keeps the fight.
 adb("shell", "settings", "put", "system", "accelerometer_rotation", "0")
 adb("shell", "settings", "put", "system", "user_rotation", "1"); time.sleep(3)
-wait_for("Story"); shot("10-sideways")
+wait_for("Story"); shot("17-sideways")
 adb("shell", "settings", "put", "system", "user_rotation", "0"); time.sleep(2)
 
-# So does the app being killed.
+# So does the app being killed, and the connection and seats are still there.
 adb("shell", "am", "force-stop", APP); launch()
-wait_for("Continue the fight"); shot("11-back-again"); tap("Continue the fight"); wait_for("Story"); shot("12-continued")
+wait_for("The old watchtower"); shot("18-back-again"); tap("The old watchtower")
+wait_for("Continue the fight"); before = Practice.moves; tap("Continue the fight"); wait_for("Story"); shot("19-continued")
 every_size()
-adb("shell", "input", "keyevent", "BACK"); wait_for("New fight")
+print("model asked for", Practice.moves, "moves,", Practice.moves - before, "of them after the restart")
+adb("shell", "input", "keyevent", "BACK"); wait_for("Who plays", "The story so far"); shot("20-story-so-far")
+adb("shell", "input", "keyevent", "BACK"); wait_for("New campaign")
 
 # As the DM: undo and house rules are there.
-tap("New fight"); wait_for("Your chair"); tap("Be the DM"); wait_for("House rules"); tap("Start the fight", scroll=True)
-wait_for("DM"); tap("DM"); wait_for("Undo the last step"); shot("13-dm")
+tap("New campaign"); wait_for("Your chair"); tap("Be the DM"); wait_for("House rules"); tap("Start the campaign", scroll=True)
+tap("Start the fight"); wait_for("DM"); tap("DM"); wait_for("Undo the last step"); shot("21-dm")
 if crashed():
     fail("the app crashed")
-print("The app started, played, turned, was killed, came back and played on without a crash.")
+print("The app connected a model, played with it, ruled on a stunt, turned, was killed, came back and played on without a crash.")

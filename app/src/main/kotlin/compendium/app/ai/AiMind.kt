@@ -53,17 +53,21 @@ class AiMind(private val models: Models, private val setup: () -> Setup?, privat
     override fun question(fight: FightState, recent: List<String>): (() -> Thought)? {
         val who = fight.deciding
         val enemy = who.side == Side.ENEMIES
-        val connection = setup()?.models?.get(if (enemy) DM_SEAT else who.id) ?: return null
+        val connection = connected(if (enemy) DM_SEAT else who.id) ?: return null
         val brief = (if (enemy) dmBrief() else heroBrief(who.id)) ?: return null
         val part = if (enemy) "\n\nRight now you are playing one of the enemies: ${who.name}. ${manners.entries.find { who.id.startsWith(it.key) }?.value.orEmpty()}" else ""
         return { Mind(asker(connection)).think(fight, brief + part, recent) }
     }
 
     override fun ruling(fight: FightState, words: String): (() -> Verdict)? {
-        val connection = setup()?.takeIf { it.dm == Seat.COMPUTER }?.models?.get(DM_SEAT) ?: return null
+        if (setup()?.dm != Seat.COMPUTER) return null
+        val connection = connected(DM_SEAT) ?: return null
         val brief = dmBrief() ?: return null
         return { StuntJudge(asker(connection)).judge(fight, brief, words) }
     }
+
+    /** The seat's connection, unless it has been removed. */
+    private fun connected(seat: String) = setup()?.models?.get(seat)?.takeIf { models[it] != null }
 
     private fun dmBrief(): String? {
         val db = db() ?: return null

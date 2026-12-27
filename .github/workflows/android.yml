@@ -4,7 +4,7 @@ name: Android app
 on:
   push:
     branches: [main, android-app]
-    paths: ["app/**", "rules/**", "keystore/**", "*.gradle.kts", "gradle/**", "gradle.properties", ".github/workflows/android.yml"]
+    paths: ["app/**", "rules/**", "campaign/**", "seats/**", "keystore/**", "*.gradle.kts", "gradle/**", "gradle.properties", ".github/workflows/android.yml"]
   workflow_dispatch:
 
 permissions:
@@ -19,7 +19,7 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
-      - run: ./gradlew :rules:test :app:testReleaseUnitTest :app:lintRelease :app:assembleRelease
+      - run: ./gradlew :rules:test :campaign:test :seats:test :app:testReleaseUnitTest :app:lintRelease :app:assembleRelease
       - run: cp app/build/outputs/apk/release/app-release.apk DNDCompendium-v1.0.${{ github.run_number }}.apk
       - uses: actions/upload-artifact@v4
         with: { name: apk, path: "*.apk", if-no-files-found: error }
