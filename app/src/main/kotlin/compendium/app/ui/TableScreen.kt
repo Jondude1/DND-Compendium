@@ -68,7 +68,7 @@ fun TableScreen(table: Table, prefs: Prefs, startOn: Tab = Tab.MAP, onLeave: () 
 
 @Composable
 private fun MapAndDice(table: Table, prefs: Prefs, modifier: Modifier) = Box(modifier.fillMaxWidth()) {
-    MapView(table, Modifier.fillMaxSize())
+    MapView(table, Modifier.fillMaxSize(), prefs.map)
     key(table.rolls) { Dice(table, prefs.calm, Modifier.align(Alignment.BottomStart)) }
 }
 
