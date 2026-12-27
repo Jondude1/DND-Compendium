@@ -1,6 +1,11 @@
 package compendium.app.map
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -17,6 +22,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -27,6 +33,7 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import compendium.app.settings.MapLook
 import compendium.app.table.Table
 import compendium.app.table.looks
 import compendium.app.ui.Ink
@@ -38,8 +45,8 @@ import kotlin.math.max
 import kotlin.math.min
 
 /*
- * The plain working map. It draws what Table says and reports taps; it never decides a rule.
- * Duet owns this folder from here on: the look, tokens, map images, walls, lights and effects.
+ * The battle map. It draws what Table says and reports taps; it never decides a rule.
+ * Duet owns this folder: the look, tokens, map images, walls, lights, effects and measuring.
  */
 
 /** Where the map sits on screen. [cell] is the size of a square in pixels. */
@@ -80,8 +87,14 @@ class Camera {
 private fun Combatant.centre() = Offset(at.x + stats.size.side / 2f, at.y + stats.size.side / 2f)
 
 @Composable
-fun MapView(table: Table, modifier: Modifier = Modifier) {
+fun MapView(table: Table, modifier: Modifier = Modifier, look: MapLook = MapLook()) {
     val camera = remember(table) { Camera() }
+    // Press and hold, then drag, to measure. The ruler stays until the next tap.
+    var ruler by remember(table) { mutableStateOf<Pair<Cell, Cell>?>(null) }
+    // Read only while drawing, so the pulse redraws the canvas without recomposing the screen.
+    val pulse: State<Float>? = if (look.motion) {
+        rememberInfiniteTransition(label = "turn").animateFloat(0.35f, 1f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "pulse")
+    } else null
     val measurer = rememberTextMeasurer()
     val label = Type.strong
     val touchable = with(LocalDensity.current) { 34.dp.toPx() }
@@ -103,10 +116,30 @@ fun MapView(table: Table, modifier: Modifier = Modifier) {
                 awaitEachGesture {
                     val down = awaitFirstDown()
                     val start = camera.cellAt(down.position)
+                    // Wait to see whether this is a press-and-hold (measure) or a tap or drag.
+                    val early: PointerEvent? = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                        var e: PointerEvent
+                        do {
+                            e = awaitPointerEvent()
+                            val far = (e.changes.first().position - down.position).getDistance() > viewConfiguration.touchSlop
+                        } while (e.changes.size == 1 && !far && e.changes.any { it.pressed })
+                        e
+                    }
+                    if (early == null) {
+                        ruler = start to start
+                        do {
+                            val e = awaitPointerEvent()
+                            ruler = start to camera.cellAt(e.changes.first().position)
+                            e.changes.forEach { if (it.positionChanged()) it.consume() }
+                        } while (e.changes.any { it.pressed })
+                        return@awaitEachGesture
+                    }
+                    if (ruler != null && early.changes.none { it.pressed }) { ruler = null; return@awaitEachGesture }
+                    ruler = null
                     val mine = table.reach.isNotEmpty() && start in table.fight.current.area
                     var moved = false; var last = down.position
-                    do {
-                        val event = awaitPointerEvent()
+                    var event: PointerEvent = early
+                    while (true) {
                         val far = (event.changes.first().position - down.position).getDistance() > viewConfiguration.touchSlop
                         if (event.changes.size > 1 || far) moved = true
                         last = event.changes.first().position
@@ -115,13 +148,15 @@ fun MapView(table: Table, modifier: Modifier = Modifier) {
                             if (mine && event.changes.size == 1) table.aim(camera.cellAt(last)) else camera.pan(event.calculatePan())
                             event.changes.forEach { if (it.positionChanged()) it.consume() }
                         }
-                    } while (event.changes.any { it.pressed })
+                        if (event.changes.none { it.pressed }) break
+                        event = awaitPointerEvent()
+                    }
                     if (!moved) tap(table, start)
                     // Dropping your token moves it, unless that would cost you an attack: then you're asked first.
                     else if (mine && camera.cellAt(last) == table.destination && table.warning == null) table.confirm()
                 }
             },
-        ) { drawTable(table, camera, measurer, label) }
+        ) { drawTable(table, camera, measurer, label, look, pulse?.value ?: 1f, ruler) }
     }
 }
 
@@ -151,8 +186,18 @@ private val unlit = Color(0xFF223033)
 private val stone = Color(0xFF9AA39C)
 private val heroFill = Color(0xFF17394A)
 private val foeFill = Color(0xFF4E211C)
+private val heroBold = Color(0xFF3FA2FF)
+private val foeBold = Color(0xFFFF5A4A)
 
-private fun DrawScope.drawTable(table: Table, cam: Camera, text: TextMeasurer, style: androidx.compose.ui.text.TextStyle) {
+private fun DrawScope.drawTable(
+    table: Table,
+    cam: Camera,
+    text: TextMeasurer,
+    style: androidx.compose.ui.text.TextStyle,
+    look: MapLook,
+    pulse: Float,
+    ruler: Pair<Cell, Cell>?,
+) {
     val fight = table.fight; val map = fight.map; val s = cam.cell
     fun corner(c: Cell) = Offset(cam.origin.x + c.x * s, cam.origin.y + c.y * s)
     val square = Size(s, s)
@@ -161,7 +206,7 @@ private fun DrawScope.drawTable(table: Table, cam: Camera, text: TextMeasurer, s
     for (c in map.cells()) {
         val p = corner(c)
         if (p.x > size.width || p.y > size.height || p.x + s < 0 || p.y + s < 0) continue
-        if (c !in explored) continue
+        if (c !in explored || (!look.remembered && c !in visible)) continue
         drawRect(when (map.lightAt(c)) { Light.BRIGHT -> firelit; Light.DIM -> moonlit; Light.DARK -> unlit }, p, square)
         when (map.terrainAt(c)) {
             Terrain.WALL -> drawRect(stone, p, square)
@@ -170,13 +215,20 @@ private fun DrawScope.drawTable(table: Table, cam: Camera, text: TextMeasurer, s
             Terrain.DIFFICULT -> for (x in listOf(0.25f, 0.5f, 0.75f)) drawLine(Color.Black.copy(alpha = 0.4f), p + Offset(s * (x - 0.1f), s * 0.7f), p + Offset(s * (x + 0.06f), s * 0.35f), s * 0.05f)
             Terrain.OPEN -> Unit
         }
-        if (map.terrainAt(c) != Terrain.WALL) drawRect(Color.Black.copy(alpha = 0.16f), p, square, style = Stroke(1f))
+        if (look.grid && map.terrainAt(c) != Terrain.WALL) drawRect(Color.Black.copy(alpha = 0.16f), p, square, style = Stroke(1f))
         if (c !in visible) drawRect(Ink.Night.copy(alpha = 0.62f), p, square)
     }
     for (l in map.sources) if (l.at in explored) {
         val at = corner(l.at) + Offset(s / 2, s / 2)
-        if (l.at in visible) drawCircle(Brush.radialGradient(listOf(Ink.Ember.copy(alpha = 0.45f), Color.Transparent), at, s * l.bright / 5f), s * l.bright / 5f, at)
-        drawCircle(Ink.Ember, s * 0.24f, at); drawCircle(Color(0xFFFFE2A0), s * 0.12f, at)
+        if (l.at in visible) {
+            // A wide, faint glow for dim light and a warm core for bright light; it breathes with the flame.
+            val flicker = if (look.motion) 0.9f + 0.1f * pulse else 1f
+            val dim = s * l.dim / 5f
+            val bright = s * l.bright / 5f * flicker
+            drawCircle(Brush.radialGradient(listOf(Ink.Ember.copy(alpha = 0.14f), Color.Transparent), at, dim), dim, at)
+            drawCircle(Brush.radialGradient(listOf(Ink.Ember.copy(alpha = 0.45f), Color.Transparent), at, bright), bright, at)
+        }
+        drawCircle(Ink.Ember, s * 0.24f, at); drawCircle(Color(0xFFFFE2A0), s * 0.12f * (if (look.motion) 0.85f + 0.15f * pulse else 1f), at)
     }
 
     // Where you can go, and where a spell can land.
@@ -202,13 +254,23 @@ private fun DrawScope.drawTable(table: Table, cam: Camera, text: TextMeasurer, s
             drawLine(Ink.Night, at + Offset(-r, -r), at + Offset(r, r), s * 0.1f); drawLine(Ink.Night, at + Offset(r, -r), at + Offset(-r, r), s * 0.1f)
             continue
         }
-        val tint = if (c.side == Side.HEROES) Ink.Sky else Ink.Madder
+        val tint = when {
+            look.contrast && c.side == Side.HEROES -> heroBold
+            look.contrast -> foeBold
+            c.side == Side.HEROES -> Ink.Sky
+            else -> Ink.Madder
+        }
         val radius = side * if (c.stats.size == Bulk.SMALL) 0.34f else 0.4f
-        if (c.id == fight.current.id) drawCircle(Ink.Ember, radius + s * 0.1f, at)
+        if (c.id == fight.current.id) {
+            drawCircle(Ink.Ember.copy(alpha = 0.35f * pulse), radius + s * 0.2f, at)
+            drawCircle(Ink.Ember, radius + s * 0.1f, at)
+        }
         if (c.id in table.targets) drawCircle(Ink.Ember, radius + s * 0.12f, at, style = Stroke(s * 0.07f))
         if (c.id == table.selected || c.id in table.picks) drawCircle(Ink.Bone, radius + s * 0.12f, at, style = Stroke(s * 0.07f))
         drawCircle(if (c.standing) tint else Ink.Ash, radius, at)
-        drawCircle(if (!c.standing) Ink.Night else if (c.side == Side.HEROES) heroFill else foeFill, radius * 0.86f, at)
+        drawCircle(if (!c.standing) Ink.Night else if (c.side == Side.HEROES) heroFill else foeFill, radius * (if (look.contrast) 0.78f else 0.86f), at)
+        // A soft highlight so tokens read as pieces on the table.
+        drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.16f), Color.Transparent), at - Offset(radius * 0.3f, radius * 0.35f), radius), radius * 0.86f, at)
         if (Condition.PRONE in c.conditions) drawLine(tint, at + Offset(-radius * 0.6f, radius * 0.55f), at + Offset(radius * 0.6f, radius * 0.55f), s * 0.07f)
         if (c.side == Side.HEROES || table.youAreDm) {
             val sweep = 360f * c.hp / c.stats.maxHp
@@ -218,10 +280,34 @@ private fun DrawScope.drawTable(table: Table, cam: Camera, text: TextMeasurer, s
         val tall = (radius * if (letters.length == 1) 1.05f else 0.8f).toSp()
         val word = text.measure(letters, style.copy(color = if (c.standing) Ink.Bone else Ink.Ash, fontSize = tall, lineHeight = tall, textAlign = TextAlign.Center))
         drawText(word, topLeft = at - Offset(word.size.width / 2f, word.size.height / 2f))
+        val shownConditions = c.conditions.count { it != Condition.PRONE }
+        if (shownConditions > 0) {
+            val badge = at + Offset(radius * 0.75f, -radius * 0.75f)
+            drawCircle(Ink.Ember, s * 0.16f, badge)
+            val n = text.measure("$shownConditions", style.copy(color = Ink.Night, fontSize = (s * 0.2f).toSp(), lineHeight = (s * 0.2f).toSp()))
+            drawText(n, topLeft = badge - Offset(n.size.width / 2f, n.size.height / 2f))
+        }
+        if (look.names) {
+            val name = text.measure(c.name, style.copy(color = Ink.Bone, fontSize = (s * 0.22f).toSp(), lineHeight = (s * 0.24f).toSp()))
+            val under = at + Offset(-name.size.width / 2f, side / 2f)
+            drawRect(Ink.Night.copy(alpha = 0.7f), under, Size(name.size.width.toFloat(), name.size.height.toFloat()))
+            drawText(name, topLeft = under)
+        }
         for (e in c.effects) if (e.kind == EffectKind.SPIRITUAL_WEAPON && e.at != null) {
             val w = corner(e.at!!) + Offset(s / 2, s / 2)
             drawLine(Ink.Bone, w + Offset(0f, -s * 0.32f), w + Offset(0f, s * 0.32f), s * 0.08f, StrokeCap.Round); drawLine(Ink.Bone, w + Offset(-s * 0.18f, s * 0.1f), w + Offset(s * 0.18f, s * 0.1f), s * 0.08f, StrokeCap.Round)
         }
+    }
+
+    ruler?.let { (from, to) ->
+        val a = corner(from) + Offset(s / 2, s / 2)
+        val b = corner(to) + Offset(s / 2, s / 2)
+        drawLine(Ink.Ember, a, b, s * 0.08f, StrokeCap.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(s * 0.3f, s * 0.2f)))
+        drawCircle(Ink.Ember, s * 0.12f, a); drawCircle(Ink.Ember, s * 0.12f, b)
+        val words = text.measure("${feetBetween(from, to)} ft", style.copy(color = Ink.Night, fontSize = (s * 0.32f).toSp(), lineHeight = (s * 0.36f).toSp()))
+        val tag = b + Offset(s * 0.3f, -s * 0.3f - words.size.height)
+        drawRoundRect(Ink.Ember, tag - Offset(s * 0.1f, s * 0.05f), Size(words.size.width + s * 0.2f, words.size.height + s * 0.1f), androidx.compose.ui.geometry.CornerRadius(s * 0.1f))
+        drawText(words, topLeft = tag)
     }
 }
 
