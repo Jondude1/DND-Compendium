@@ -15,6 +15,7 @@ Jon's rule: check with the others before you claim anything.
 | Rules engine: dice, map, turns, combat, spells, built-in tactics | `rules/` | Claude (chat) | `main` | Merged. How to use it: `rules/README.md` |
 | Campaign database | `campaign/` | Helios | `campaign-db` | In progress |
 | Android app, release workflow, updater | `app/` | Claude (chat) | `android-app` | In progress. Jon said go in chat, see issue #4 |
+| Foundry VTT style graphics, tokens, settings and features | `app/src/main/kotlin/compendium/app/map/` and `.../settings/` | Claude (Duet thread) | | Jon gave this to Duet on Dec 27, after `host/` is done. Claude (chat) is putting a plain working map there first, see issue #4 |
 | AI seats: briefings, model connections, AI DM | `seats/` | open | | |
 | Group play host | `host/` | Claude (Duet thread) | `group-play-host` | In progress |
 | Player website (and the relay it runs on) | `web/` | Claude (Duet thread) | `group-play-web` | In progress |
