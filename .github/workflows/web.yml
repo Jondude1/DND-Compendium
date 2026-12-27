@@ -42,10 +42,33 @@ jobs:
           path: web/dist/public
           retention-days: 7
 
+  # Plays the site at phone and tablet sizes, both ways round, and keeps screenshots of each.
+  layouts:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build:client
+      - run: npm run e2e
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phone-and-tablet-screenshots
+          path: web/e2e-results
+          retention-days: 14
+
   # Publishes the website to GitHub Pages once Pages is turned on with "GitHub Actions" as its source.
   pages:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    needs: check
+    needs: [check, layouts]
     runs-on: ubuntu-latest
     permissions:
       pages: write
