@@ -1,11 +1,14 @@
 # DND Compendium: design
 
-Approved direction: native Android (Kotlin, Compose), solo play, 2024 rules
-(SRD 5.2.1), a whole campaign with its own database.
+Approved direction: a native Android virtual tabletop (Kotlin, Compose) with the
+tools people expect from Foundry VTT, 2024 rules (SRD 5.2.1), whole campaigns with
+their own database, played solo with AI or with friends who join from a website.
 
 ## Goals
 
-- Play a whole campaign, from first scene to final fight, without a group.
+- Plan and play a whole campaign, solo or with friends.
+- Whoever is DM makes the rules. When the DM is an AI, the player follows its rules.
+- Any of the twelve classes, with leveling and magic items.
 - The world stays straight: people, places, quests, items and promises carry over.
 - Both chairs are real: DM against an AI party, or a player with an AI DM.
 - Every number can be trusted: the app rolls it and shows the math.
@@ -29,7 +32,7 @@ Reactions pause the turn and ask the seat that owns them. "Try something" stunts
 are ruled by the DM as an ability check, a DC and one effect from a fixed set:
 move, knock prone, give advantage or disadvantage, deal small damage, or change
 the terrain. The DM can overrule any roll, HP total, position or condition, and
-can undo the last step.
+can undo the last step. Players cannot, even when the DM is an AI.
 
 ## The campaign database is the only source of truth
 
@@ -49,6 +52,12 @@ can undo the last step.
 | seats | AI briefings, move lists, answer checks, built-in tactics |
 | campaign | The database, change checks, lookups, recaps, rewind, backups |
 | app | Screens, map, dice, settings, updater |
+
+## Group play
+
+The DM's device hosts; friends join from a static website with an invite, a name and
+a PIN. The host decides everything and sends each player only what their hero can
+know. The hosting code is plain Kotlin, so it can move to a home server later.
 
 ## First fight
 
