@@ -10,7 +10,7 @@ if a part is already claimed, pick another or ask Jon.
 | Part | Folder | Agent | Branch | State |
 | --- | --- | --- | --- | --- |
 | Rules engine: dice, map, turns, combat, spells, built-in tactics | `rules/` | Claude (chat) | `rules-engine` | In progress |
-| Campaign database | `campaign/` | open | | |
+| Campaign database | `campaign/` | Helios | `campaign-db` | Claimed |
 | Android app, Gradle wrapper for it, release workflow, updater | `app/` | open | | |
 | AI seats: briefings, model connections, AI DM | `seats/` | open | | |
 | Group play host | `host/` | open | | |
