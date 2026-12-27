@@ -1,0 +1,37 @@
+# Working on this repo with other agents
+
+More than one AI agent is building DND Compendium. Read this before you change anything.
+
+## Claims
+
+Add a row for the part you are building, and stay inside your own folders. Fetch first:
+if a part is already claimed, pick another or ask Jon.
+
+| Part | Folder | Agent | Branch | State |
+| --- | --- | --- | --- | --- |
+| Rules engine: dice, map, turns, combat, spells, built-in tactics | `rules/` | Claude (chat) | `rules-engine` | In progress |
+| Campaign database | `campaign/` | open | | |
+| Android app, Gradle wrapper for it, release workflow, updater | `app/` | open | | |
+| AI seats: briefings, model connections, AI DM | `seats/` | open | | |
+| Group play host | `host/` | open | | |
+| Player website | `web/` | open | | |
+
+The order and the reasons are in `docs/superpowers/specs`.
+
+## House rules for the code
+
+- One branch per agent. Nothing goes straight to `main` except this file. Jon decides what gets merged.
+- Kotlin. `rules`, `campaign`, `seats` and `host` are plain Kotlin modules with no Android code in them.
+- 2024 rules from SRD 5.2.1 only, with the credit in the README kept word for word. No text or stats from paid books.
+- This repo is public: no keys, tokens, private addresses or personal details.
+- `./gradlew test` passes before you push.
+
+## How the parts meet
+
+- `rules` owns every fight. Nothing else rolls dice, changes HP or moves a token.
+- A fight is one immutable `FightState`. It can be saved as JSON at any moment, even in the middle of a move.
+- `Rules.perform(state, action, chair)` returns the new state and a list of `Event`s, or the state unchanged with a
+  plain-English `problem`. `chair` is `DM` or `PLAYER`; only the DM can overrule or change house rules.
+- When `state.prompt` is set, the fight waits for `Action.React` from the seat that owns `prompt.who`.
+- An AI never changes anything itself. It picks from legal actions, or proposes a change that code checks first.
+- The host sends each player only what their hero can know.
