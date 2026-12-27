@@ -6,3 +6,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "dnd-compendium"
 include(":rules")
+include(":host")
