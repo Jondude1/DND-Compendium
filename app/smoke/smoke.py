@@ -17,6 +17,21 @@ def shot(name):
 
 
 def nodes():
+    tree = dump()
+    stuck = next((n["text"] for n in tree if "isn't responding" in (n.get("text") or "")), None)
+    if stuck:
+        if "Compendium" in stuck:
+            print("FAILED:", stuck); shot("failure"); sys.exit(1)
+        # The emulator's own home screen sometimes freezes. That isn't what is being tested.
+        print("waved away:", stuck)
+        at = find("Wait", tree)
+        if at:
+            adb("shell", "input", "tap", str(at[0]), str(at[1])); time.sleep(2)
+        tree = dump()
+    return tree
+
+
+def dump():
     adb("shell", "uiautomator", "dump", "/sdcard/ui.xml")
     text = adb("shell", "cat", "/sdcard/ui.xml")
     try:
