@@ -302,7 +302,9 @@ export class DemoHost {
     if (!seat) return this.foeTurn();
     const player = [...this.players.values()].find((p) => p.seat === seat.id);
     if (!player) return this.endTurn(`${seat.hero} holds their ground.`);
-    if (!player.conn || this.openPrompt?.seat === seat.id) return;
+    // A seated player who has left doesn't hold up the table in this demo.
+    if (!player.conn) return this.endTurn(`${seat.hero} hesitates.`);
+    if (this.openPrompt?.seat === seat.id) return;
     const token = this.tokens.find((t) => t.id === seat.tokenId)!;
     const id = `q${randomUUID().slice(0, 8)}`;
     this.openPrompt = { id, seat: seat.id };
