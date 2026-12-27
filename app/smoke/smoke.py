@@ -90,7 +90,12 @@ tap("Start the fight", scroll=True)
 wait_for("Map"); shot("4-table")
 seen = wait_for("End turn", "Strike", "Back to the start", seconds=180); shot("5-your-turn")
 if seen == "End turn":
-    tap("Greatsword"); shot("6-aiming"); tap("Cancel")
+    # The sword may have nobody in range, and then the app says so instead.
+    for weapon in ("Greatsword", "Javelin"):
+        tap(weapon)
+        if wait_for("Cancel", "Nobody is in range of the " + weapon + ".") == "Cancel":
+            shot("6-aiming"); tap("Cancel")
+            break
     tap("More"); tap("Dodge"); shot("7-dodged")
     tap("End turn")
 tap("Story"); shot("8-story"); tap("Sheet"); wait_for("Attacks", "Tamsin"); shot("9-sheet"); tap("Map")

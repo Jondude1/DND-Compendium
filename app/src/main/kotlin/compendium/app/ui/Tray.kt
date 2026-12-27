@@ -5,7 +5,6 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CutCornerShape
@@ -190,7 +189,7 @@ private fun Buttons(table: Table) {
         if (done) MainButton("End turn") { table.act(Action.EndTurn) } else QuietButton("End turn") { table.act(Action.EndTurn) }
     }
     fun press(o: Option) { if (o.off != null) table.explain(o.off) else o.choosing?.let(table::choose) ?: o.action?.let(table::act) }
-    if (shelf == Shelf.NONE) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    if (shelf == Shelf.NONE) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for (o in table.options) if (o.group == Option.Group.ATTACK || o.label == "Stand up") ChoiceButton(o.label, off = o.off != null) { press(o) }
         if (c.stats.casting != null) ChoiceButton("Spells") { shelf = Shelf.SPELLS }
         for (o in table.options) if (o.group == Option.Group.FEATURE && o.off == null) ChoiceButton(o.label) { press(o) }

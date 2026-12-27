@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -98,7 +99,10 @@ private fun TurnStrip(table: Table, onLeave: () -> Unit) {
             Text("Leave", style = Type.strong)
             Text("Round ${fight.round}", style = Type.small)
         }
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(end = 12.dp)) {
+        // Whoever is acting stays at the front, even though the list keeps its place when it reorders.
+        val row = rememberLazyListState()
+        LaunchedEffect(fight.current.id, fight.round) { row.scrollToItem(0) }
+        LazyRow(state = row, horizontalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(end = 12.dp)) {
             items(order, key = { it.id }) { c ->
                 val tint = if (c.side == Side.HEROES) Ink.Sky else Ink.Madder
                 val up = c.id == fight.current.id
