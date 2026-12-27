@@ -22,9 +22,9 @@ import kotlin.math.roundToInt
 
 /** Everything under the map: a question to answer, something to aim, someone you tapped, or your buttons. */
 @Composable
-fun Tray(table: Table, onLeave: () -> Unit) {
+fun Tray(table: Table, modifier: Modifier = Modifier, onLeave: () -> Unit, scrolls: Boolean = true) {
     val fight = table.fight
-    Column(Modifier.fillMaxWidth().background(Ink.Moss).padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(modifier.fillMaxWidth().background(Ink.Moss).then(if (scrolls) Modifier.verticalScroll(rememberScrollState()) else Modifier).padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         table.notice?.let { Text(it, Modifier.clickable { table.dismissNotice() }, style = Type.body.copy(color = Ink.Ember)) }
         val prompt = fight.prompt
         val selected = table.selected?.let { id -> table.shown.find { it.id == id } }
@@ -46,7 +46,7 @@ private fun Ending(table: Table, onLeave: () -> Unit) {
     Text(if (won) "The watchtower is yours" else "The watchtower holds", style = Type.heading)
     val up = table.fight.combatants.filter { it.side == Side.HEROES && it.standing }
     Text(if (won) "The heroes won in ${table.fight.round} rounds. Still standing: ${up.joinToString { it.name }}." else "The last hero fell in round ${table.fight.round}.")
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         MainButton("Back to the start", onClick = onLeave)
         if (table.canUndo) QuietButton("Undo") { table.undo() }
     }
@@ -71,7 +71,7 @@ private fun Question(table: Table, prompt: Prompt) {
 }
 
 @Composable
-private fun Pair<String, String>.Answer(table: Table) = Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+private fun Pair<String, String>.Answer(table: Table) = FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
     MainButton(first) { table.act(Action.React(true)) }
     QuietButton(second) { table.act(Action.React(false)) }
 }
@@ -84,7 +84,7 @@ private fun Aiming(table: Table) {
     if (c is Choosing.Casting) {
         Text(c.spell.text(), style = Type.small)
         val slots = fight.current.slots.withIndex().filter { (i, n) -> i + 1 >= c.spell.level && n > 0 && c.spell.level > 0 }
-        if (slots.size > 1) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (slots.size > 1) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             for ((i, n) in slots) ChoiceButton("Level ${i + 1} slot", detail = "$n left", chosen = c.slot == i + 1) { table.choose(c.copy(slot = i + 1)) }
         }
     }
@@ -103,7 +103,7 @@ private fun Aiming(table: Table) {
         for (id in table.targets) ChoiceButton(fight[id].name, detail = chance(table, c, id)?.let { "${(it.hitChance * 100).roundToInt()}% to hit" }) { table.pick(id) }
     }
     if (last != null) chance(table, c, last)?.let { Chance(it, fight[last].name) }
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (table.ready != null) MainButton(verb(c)) { table.confirm() }
         if (many && last != null && table.picksLeft > 0 && last in table.targets) MainButton("All on ${fight[last].name}") { table.pickRest(last) }
         QuietButton("Cancel") { table.cancel() }
@@ -139,7 +139,7 @@ private fun MoveCard(table: Table) {
     val route = table.route ?: return
     Text("Move ${route.cost} ft, with ${maxOf(0, table.fight.movementLeft + table.fight.turn.safeFeet - route.cost)} ft left after", style = Type.strong)
     table.warning?.let { Text("This leaves $it's reach, so it can strike as you go.", style = Type.body.copy(color = Ink.Madder)) }
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         MainButton(if (table.warning == null) "Move" else "Move anyway") { table.confirm() }
         QuietButton("Cancel") { table.cancel() }
     }
@@ -194,13 +194,13 @@ private fun Buttons(table: Table) {
         if (c.stats.casting != null) ChoiceButton("Spells") { shelf = Shelf.SPELLS }
         for (o in table.options) if (o.group == Option.Group.FEATURE && o.off == null) ChoiceButton(o.label) { press(o) }
         ChoiceButton("More") { shelf = Shelf.MORE }
-    } else Column(Modifier.heightIn(max = 260.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    } else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         QuietButton("Back") { shelf = Shelf.NONE }
         if (shelf == Shelf.SPELLS) {
             Text(c.slots.withIndex().joinToString { (i, n) -> "$n level ${i + 1} slot${if (n == 1) "" else "s"}" } + " left", style = Type.small)
             for (o in table.options.filter { it.group == Option.Group.SPELL }) {
                 val spell = (o.choosing as Choosing.Casting).spell
-                Column(Modifier.fillMaxWidth().clickable { press(o) }.padding(vertical = 6.dp)) {
+                Column(Modifier.fillMaxWidth().clickable { press(o) }.heightIn(min = 48.dp).padding(vertical = 6.dp)) {
                     Text(o.label + if (spell.level == 0) "" else ", level ${spell.level}", style = Type.strong.copy(color = if (o.off == null) Ink.Bone else Ink.Ash))
                     Text(spell.text(), style = Type.small)
                 }
@@ -214,14 +214,14 @@ private fun Buttons(table: Table) {
 
 /** The latest rolls, dice first. */
 @Composable
-fun Dice(table: Table, calm: Boolean, modifier: Modifier = Modifier) {
+fun Dice(table: Table, calm: Boolean, modifier: Modifier = Modifier, most: Int = 3) {
     val cards = table.rolls
     if (cards.isEmpty()) return
     var hidden by remember(cards) { mutableStateOf(false) }
     if (hidden) return
     Column(modifier.widthIn(max = 420.dp).clip(CutCornerShape(topEnd = 14.dp)).background(Ink.Night.copy(alpha = 0.93f)).clickable { hidden = true }.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         fun name(id: String) = table.fight.find(id)?.name ?: id
-        for (r in cards.takeLast(3)) Row(verticalAlignment = Alignment.CenterVertically) {
+        for (r in cards.takeLast(most)) Row(verticalAlignment = Alignment.CenterVertically) {
             // Green is good news for the heroes, whoever rolled.
             val heroes = table.fight.find(r.who)?.side == Side.HEROES
             val news = if (!r.success) Ink.Bone else if (heroes) Ink.Leaf else Ink.Madder

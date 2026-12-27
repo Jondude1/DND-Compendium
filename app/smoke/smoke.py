@@ -74,6 +74,29 @@ def tap(label, scroll=False):
     fail(f"couldn't find {label}")
 
 
+def check_buttons(density):
+    """Jon's rule: anything you tap at the table is at least 48dp each way."""
+    small, need = [], 48 * density / 160 - 2
+    for n in nodes():
+        label = n.get("content-desc") or n.get("text") or ""
+        known = label.split(".")[0] in ("Leave the table", "End turn") or ", taking their turn" in label or label.endswith((", unhurt", ", hurt", ", bloodied"))
+        if n.get("clickable") == "true" and known:
+            x1, y1, x2, y2 = map(int, re.findall(r"\d+", n["bounds"]))
+            if x2 - x1 < need or y2 - y1 < need:
+                small.append(f"{label} is {(x2 - x1) * 160 // density} by {(y2 - y1) * 160 // density} dp")
+    if small:
+        fail("too small to tap: " + "; ".join(small))
+
+
+def every_size():
+    """The same fight on a small phone and a tablet, upright and sideways."""
+    for name, size, density in (("small-phone", "720x1280", 320), ("small-phone-sideways", "1280x720", 320), ("tablet", "1200x1920", 240), ("tablet-sideways", "1920x1200", 240)):
+        adb("shell", "wm", "size", size); adb("shell", "wm", "density", str(density)); time.sleep(4)
+        wait_for("Story"); wait_for("End turn", "Strike", "Back to the start", seconds=120)
+        shot("size-" + name); check_buttons(density); print("fits:", name)
+    adb("shell", "wm", "size", "reset"); adb("shell", "wm", "density", "reset"); time.sleep(4)
+
+
 def launch():
     adb("shell", "am", "start", "-W", "-n", f"{APP}/compendium.app.android.MainActivity")
 
@@ -109,6 +132,7 @@ adb("shell", "settings", "put", "system", "user_rotation", "0"); time.sleep(2)
 # So does the app being killed.
 adb("shell", "am", "force-stop", APP); launch()
 wait_for("Continue the fight"); shot("11-back-again"); tap("Continue the fight"); wait_for("Story"); shot("12-continued")
+every_size()
 adb("shell", "input", "keyevent", "BACK"); wait_for("New fight")
 
 # As the DM: undo and house rules are there.

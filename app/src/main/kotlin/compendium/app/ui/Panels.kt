@@ -1,7 +1,6 @@
 package compendium.app.ui
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -35,7 +34,7 @@ fun StoryPanel(table: Table, modifier: Modifier = Modifier) {
             items(lines.size) { i ->
                 val t = lines[i]
                 if (t.tone == Tone.TURN) Text(t.text, Modifier.padding(top = 14.dp, bottom = 4.dp), style = Type.heading.copy(color = Ink.Ember))
-                else Column(Modifier.fillMaxWidth().clickable(enabled = t.math != null) { open = if (open == i) null else i }.padding(vertical = 4.dp)) {
+                else Column(Modifier.fillMaxWidth().clickable(enabled = t.math != null) { open = if (open == i) null else i }.heightIn(min = if (t.math != null) 48.dp else 32.dp).padding(vertical = 4.dp), Arrangement.Center) {
                     Text(t.text, style = Type.body.copy(color = when (t.tone) { Tone.GOOD -> Ink.Leaf; Tone.BAD -> Ink.Madder; Tone.DM -> Ink.Ember; else -> Ink.Bone }))
                     if (t.math != null && (all || open == i)) Text(t.math, style = Type.small)
                 }
@@ -51,7 +50,7 @@ fun SheetPanel(table: Table, modifier: Modifier = Modifier) {
     var id by remember { mutableStateOf(choices.firstOrNull { table.controls(it.id) }?.id ?: choices.first().id) }
     val c = table.fight[id]; val s = c.stats
     Column(modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) { for (o in choices) ChoiceButton(o.name, chosen = o.id == id) { id = o.id } }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { for (o in choices) ChoiceButton(o.name, chosen = o.id == id) { id = o.id } }
         val about = heroTexts[id]
         Column { Text(c.name, style = Type.title); Text((about?.kind ?: "") + if (s.level > 0) ", level ${s.level}" else "", style = Type.body.copy(color = Ink.Ash)) }
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -113,7 +112,7 @@ fun DmPanel(table: Table, modifier: Modifier = Modifier) {
         if (table.fight.loaded.isNotEmpty()) Text("Coming up: ${table.fight.loaded.joinToString()}", style = Type.small)
         Rule()
         Text("Change a creature", style = Type.heading)
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) { for (o in table.fight.combatants) ChoiceButton(o.name, chosen = o.id == id) { id = o.id } }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { for (o in table.fight.combatants) ChoiceButton(o.name, chosen = o.id == id) { id = o.id } }
         Text("${c.hp} of ${c.stats.maxHp} HP" + if (c.dead) ", dead" else "", style = Type.number)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             for (step in listOf(-10, -5, -1, 1, 5, 10)) ChoiceButton(signed(step)) { rule(Change.HitPoints(id, (c.hp + step).coerceIn(0, c.stats.maxHp))) }
