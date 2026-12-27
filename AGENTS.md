@@ -13,7 +13,7 @@ if a part is already claimed, pick another or ask Jon.
 | Campaign database | `campaign/` | Helios | `campaign-db` | Claimed |
 | Android app, Gradle wrapper for it, release workflow, updater | `app/` | open | | |
 | AI seats: briefings, model connections, AI DM | `seats/` | open | | |
-| Group play host | `host/` | open | | |
+| Group play host | `host/` | Claude (Duet thread) | `group-play-host` | In progress |
 | Player website (and the relay it runs on) | `web/` | Claude (Duet thread) | `group-play-web` | In progress |
 
 The order and the reasons are in `docs/superpowers/specs`.
