@@ -188,6 +188,7 @@ object Rules {
             if (state.map.terrainAt(at).solid) return "$at is blocked."
             if (state.map.cover(c.area, Area(at, 1)) == Cover.TOTAL) return "$at is behind total cover."
             if (spell == Spell.MISTY_STEP) {
+                if (at == c.at) return "${c.name} is already there."
                 val there = Area(at, c.stats.size.side)
                 if (!state.couldSee(c, c.area, there)) return "${c.name} can't see $at."
                 if (there.cells.any { state.map.terrainAt(it).solid } || !Paths.canStop(there, state.passageFor(c))) return "$at isn't free."
