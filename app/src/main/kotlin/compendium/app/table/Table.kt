@@ -172,6 +172,7 @@ class Table private constructor(val setup: Setup, start: SavedTable, private val
     fun cancel() { choosing = null; picks = emptyList(); square = null; destination = null }
     fun select(id: String?) { selected = id; if (id != null) destination = null }
     fun dismissNotice() { notice = null }
+    fun explain(why: String) { notice = why }
 
     /** How many targets the current choice takes. */
     val picksWanted: Int

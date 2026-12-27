@@ -1,0 +1,228 @@
+package compendium.app.map
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateCentroid
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import compendium.app.table.Table
+import compendium.app.table.looks
+import compendium.app.ui.Ink
+import compendium.app.ui.Type
+import compendium.rules.*
+import compendium.rules.Size as Bulk
+import kotlin.math.floor
+import kotlin.math.max
+import kotlin.math.min
+
+/*
+ * The plain working map. It draws what Table says and reports taps; it never decides a rule.
+ * Duet owns this folder from here on: the look, tokens, map images, walls, lights and effects.
+ */
+
+/** Where the map sits on screen. [cell] is the size of a square in pixels. */
+class Camera {
+    var cell by mutableFloatStateOf(0f)
+    var origin by mutableStateOf(Offset.Zero)
+    var view by mutableStateOf(Size.Zero)
+    private var tall = 1; private var wide = 1; private var least = 1f
+
+    fun fit(map: BattleMap, size: Size, touchable: Float, focus: Offset) {
+        val changed = size != view
+        view = size; wide = map.width; tall = map.height
+        val whole = min(size.width / wide, size.height / tall)
+        least = whole
+        if (cell == 0f || changed) { cell = max(whole, touchable); centre(focus) }
+    }
+
+    fun centre(at: Offset) { origin = held(Offset(view.width / 2 - at.x * cell, view.height / 2 - at.y * cell)) }
+    fun pan(by: Offset) { origin = held(origin + by) }
+
+    fun zoom(by: Float, around: Offset) {
+        val next = (cell * by).coerceIn(least, least * 8)
+        origin = around - (around - origin) * (next / cell)
+        cell = next
+        origin = held(origin)
+    }
+
+    /** Keeps the map from being dragged off the screen, and centres it when it is smaller than the screen. */
+    fun held(o: Offset): Offset {
+        fun axis(v: Float, room: Float, span: Float) = if (span <= room) (room - span) / 2 else v.coerceIn(room - span, 0f)
+        return Offset(axis(o.x, view.width, wide * cell), axis(o.y, view.height, tall * cell))
+    }
+
+    fun cellAt(p: Offset) = Cell(floor((p.x - origin.x) / cell).toInt(), floor((p.y - origin.y) / cell).toInt())
+    fun shows(at: Offset): Boolean { val p = origin + at * cell; return p.x in cell..view.width - cell && p.y in cell..view.height - cell }
+}
+
+private fun Combatant.centre() = Offset(at.x + stats.size.side / 2f, at.y + stats.size.side / 2f)
+
+@Composable
+fun MapView(table: Table, modifier: Modifier = Modifier) {
+    val camera = remember(table) { Camera() }
+    val measurer = rememberTextMeasurer()
+    val label = Type.strong
+    val touchable = with(LocalDensity.current) { 34.dp.toPx() }
+    val focus = table.fight.current.let { c -> if (table.shown.any { it.id == c.id }) c else table.shown.first { it.side == Side.HEROES } }
+
+    BoxWithConstraints(modifier.clipToBounds().semantics { contentDescription = describe(table) }) {
+        val size = Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
+        if (size.minDimension > 0) camera.fit(table.fight.map, size, touchable, focus.centre())
+        // Follow the action when it moves off screen.
+        LaunchedEffect(focus.id, focus.at) {
+            if (!camera.shows(focus.centre())) {
+                val from = camera.origin
+                val to = camera.held(Offset(camera.view.width / 2 - focus.centre().x * camera.cell, camera.view.height / 2 - focus.centre().y * camera.cell))
+                Animatable(0f).animateTo(1f) { camera.origin = from + (to - from) * value }
+            }
+        }
+        Canvas(
+            Modifier.fillMaxSize().pointerInput(table) {
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    val start = camera.cellAt(down.position)
+                    val mine = table.reach.isNotEmpty() && start in table.fight.current.area
+                    var moved = false; var last = down.position
+                    do {
+                        val event = awaitPointerEvent()
+                        val far = (event.changes.first().position - down.position).getDistance() > viewConfiguration.touchSlop
+                        if (event.changes.size > 1 || far) moved = true
+                        last = event.changes.first().position
+                        if (moved) {
+                            if (event.changes.size > 1) camera.zoom(event.calculateZoom(), event.calculateCentroid())
+                            if (mine && event.changes.size == 1) table.aim(camera.cellAt(last)) else camera.pan(event.calculatePan())
+                            event.changes.forEach { if (it.positionChanged()) it.consume() }
+                        }
+                    } while (event.changes.any { it.pressed })
+                    if (!moved) tap(table, start)
+                    // Dropping your token moves it, unless that would cost you an attack: then you're asked first.
+                    else if (mine && camera.cellAt(last) == table.destination && table.warning == null) table.confirm()
+                }
+            },
+        ) { drawTable(table, camera, measurer, label) }
+    }
+}
+
+private fun tap(table: Table, cell: Cell) {
+    val who = table.shown.filter { cell in it.area }.minByOrNull { it.dead }
+    when {
+        who != null && who.id in table.targets -> table.pick(who.id)
+        cell in table.squares -> table.pick(cell)
+        table.choosing != null -> Unit
+        who != null && !who.dead -> table.select(who.id)
+        cell in table.reach -> if (table.destination == cell && table.warning == null) table.confirm() else table.aim(cell)
+        else -> { table.select(null); table.cancel() }
+    }
+}
+
+private fun describe(table: Table): String = "Battle map. " + table.shown.joinToString(". ") { "${it.name}, ${it.looks()}, at column ${it.at.x + 1}, row ${it.at.y + 1}" }
+
+/** Two letters for a token: HC for Hobgoblin Captain, W1 for Hobgoblin Warrior 1. */
+fun initials(name: String): String {
+    val words = name.split(' ')
+    return if (words.last().toIntOrNull() != null) "${words[words.size - 2].first()}${words.last()}" else words.take(2).joinToString("") { it.take(1) }
+}
+
+private val firelit = Color(0xFF8C7A58)
+private val moonlit = Color(0xFF455A5E)
+private val unlit = Color(0xFF223033)
+private val stone = Color(0xFF9AA39C)
+private val heroFill = Color(0xFF17394A)
+private val foeFill = Color(0xFF4E211C)
+
+private fun DrawScope.drawTable(table: Table, cam: Camera, text: TextMeasurer, style: androidx.compose.ui.text.TextStyle) {
+    val fight = table.fight; val map = fight.map; val s = cam.cell
+    fun corner(c: Cell) = Offset(cam.origin.x + c.x * s, cam.origin.y + c.y * s)
+    val square = Size(s, s)
+    val visible = table.visible; val explored = table.explored
+
+    for (c in map.cells()) {
+        val p = corner(c)
+        if (p.x > size.width || p.y > size.height || p.x + s < 0 || p.y + s < 0) continue
+        if (c !in explored) continue
+        drawRect(when (map.lightAt(c)) { Light.BRIGHT -> firelit; Light.DIM -> moonlit; Light.DARK -> unlit }, p, square)
+        when (map.terrainAt(c)) {
+            Terrain.WALL -> drawRect(stone, p, square)
+            Terrain.HIGH_COVER -> { drawCircle(Color.Black.copy(alpha = 0.35f), s * 0.44f, p + Offset(s * 0.54f, s * 0.56f)); drawCircle(stone, s * 0.4f, p + Offset(s / 2, s / 2)) }
+            Terrain.LOW_COVER -> for ((x, y, r) in rubble) drawCircle(stone.copy(alpha = 0.8f), s * r, p + Offset(s * x, s * y))
+            Terrain.DIFFICULT -> for (x in listOf(0.25f, 0.5f, 0.75f)) drawLine(Color.Black.copy(alpha = 0.4f), p + Offset(s * (x - 0.1f), s * 0.7f), p + Offset(s * (x + 0.06f), s * 0.35f), s * 0.05f)
+            Terrain.OPEN -> Unit
+        }
+        if (map.terrainAt(c) != Terrain.WALL) drawRect(Color.Black.copy(alpha = 0.16f), p, square, style = Stroke(1f))
+        if (c !in visible) drawRect(Ink.Night.copy(alpha = 0.62f), p, square)
+    }
+    for (l in map.sources) if (l.at in explored) {
+        val at = corner(l.at) + Offset(s / 2, s / 2)
+        if (l.at in visible) drawCircle(Brush.radialGradient(listOf(Ink.Ember.copy(alpha = 0.45f), Color.Transparent), at, s * l.bright / 5f), s * l.bright / 5f, at)
+        drawCircle(Ink.Ember, s * 0.24f, at); drawCircle(Color(0xFFFFE2A0), s * 0.12f, at)
+    }
+
+    // Where you can go, and where a spell can land.
+    for (c in table.reach.keys) drawRect(Ink.Sky.copy(alpha = 0.26f), corner(c), square)
+    for (c in table.squares) drawRect(Ink.Ember.copy(alpha = 0.2f), corner(c), square)
+    table.square?.let { at ->
+        val casting = table.choosing as? compendium.app.table.Choosing.Casting
+        if (casting?.spell == Spell.SHATTER) drawCircle(Ink.Ember.copy(alpha = 0.3f), s * 2.5f, corner(at) + Offset(s / 2, s / 2))
+        drawRect(Ink.Ember, corner(at), square, style = Stroke(s * 0.08f))
+    }
+    table.route?.let { route ->
+        val half = fight.current.stats.size.side * s / 2
+        var from = corner(fight.current.at) + Offset(half, half)
+        for (c in route.path) { val to = corner(c) + Offset(half, half); drawLine(Ink.Bone, from, to, s * 0.1f, StrokeCap.Round); from = to }
+        drawRect(Ink.Bone, corner(route.cell), Size(half * 2, half * 2), style = Stroke(s * 0.08f))
+    }
+
+    for (c in table.shown.sortedBy { !it.dead }) {
+        val side = c.stats.size.side * s
+        val at = corner(c.at) + Offset(side / 2, side / 2)
+        if (c.dead) {
+            val r = side * 0.2f
+            drawLine(Ink.Night, at + Offset(-r, -r), at + Offset(r, r), s * 0.1f); drawLine(Ink.Night, at + Offset(r, -r), at + Offset(-r, r), s * 0.1f)
+            continue
+        }
+        val tint = if (c.side == Side.HEROES) Ink.Sky else Ink.Madder
+        val radius = side * if (c.stats.size == Bulk.SMALL) 0.34f else 0.4f
+        if (c.id == fight.current.id) drawCircle(Ink.Ember, radius + s * 0.1f, at)
+        if (c.id in table.targets) drawCircle(Ink.Ember, radius + s * 0.12f, at, style = Stroke(s * 0.07f))
+        if (c.id == table.selected || c.id in table.picks) drawCircle(Ink.Bone, radius + s * 0.12f, at, style = Stroke(s * 0.07f))
+        drawCircle(if (c.standing) tint else Ink.Ash, radius, at)
+        drawCircle(if (!c.standing) Ink.Night else if (c.side == Side.HEROES) heroFill else foeFill, radius * 0.86f, at)
+        if (Condition.PRONE in c.conditions) drawLine(tint, at + Offset(-radius * 0.6f, radius * 0.55f), at + Offset(radius * 0.6f, radius * 0.55f), s * 0.07f)
+        if (c.side == Side.HEROES || table.youAreDm) {
+            val sweep = 360f * c.hp / c.stats.maxHp
+            drawArc(if (c.bloodied) Ink.Ember else Ink.Leaf, -90f, sweep, false, at - Offset(radius, radius) * 0.77f, Size(radius * 1.54f, radius * 1.54f), style = Stroke(radius * 0.1f))
+        }
+        val letters = initials(c.name)
+        val tall = (radius * if (letters.length == 1) 1.05f else 0.8f).toSp()
+        val word = text.measure(letters, style.copy(color = if (c.standing) Ink.Bone else Ink.Ash, fontSize = tall, lineHeight = tall, textAlign = TextAlign.Center))
+        drawText(word, topLeft = at - Offset(word.size.width / 2f, word.size.height / 2f))
+        for (e in c.effects) if (e.kind == EffectKind.SPIRITUAL_WEAPON && e.at != null) {
+            val w = corner(e.at!!) + Offset(s / 2, s / 2)
+            drawLine(Ink.Bone, w + Offset(0f, -s * 0.32f), w + Offset(0f, s * 0.32f), s * 0.08f, StrokeCap.Round); drawLine(Ink.Bone, w + Offset(-s * 0.18f, s * 0.1f), w + Offset(s * 0.18f, s * 0.1f), s * 0.08f, StrokeCap.Round)
+        }
+    }
+}
+
+private val rubble = listOf(Triple(0.3f, 0.35f, 0.16f), Triple(0.65f, 0.3f, 0.12f), Triple(0.45f, 0.68f, 0.18f), Triple(0.76f, 0.66f, 0.11f))
