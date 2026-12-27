@@ -56,6 +56,7 @@ class Dice(state: Long, loaded: List<Int> = emptyList()) {
         private set
     private val queue = ArrayDeque(loaded)
     val loaded: List<Int> get() = queue.toList()
+    fun load(rolls: List<Int>) { queue.addAll(rolls) }
 
     fun die(sides: Int): Int {
         queue.removeFirstOrNull()?.let { return it.coerceIn(1, sides) }

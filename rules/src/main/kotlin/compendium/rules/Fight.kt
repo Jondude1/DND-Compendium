@@ -129,6 +129,8 @@ data class FightState(
     /** Rolls set by the DM. They are used before any real dice. */
     val loaded: List<Int> = emptyList(),
 ) {
+    companion object {}
+
     operator fun get(id: String): Combatant = combatants.first { it.id == id }
     fun find(id: String) = combatants.find { it.id == id }
     val current get() = this[order[turnIndex]]

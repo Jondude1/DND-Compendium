@@ -56,6 +56,10 @@ enum class Terrain(val symbol: Char) {
 @Serializable
 enum class Light { BRIGHT, DIM, DARK }
 
+/** Bright light out to [bright] feet, then dim light out to [dim] feet. */
+@Serializable
+data class LightSource(val at: Cell, val bright: Int, val dim: Int)
+
 @Serializable
 enum class Cover(val bonus: Int, val label: String) {
     NONE(0, "no cover"), HALF(2, "half cover"), THREE_QUARTERS(5, "three-quarters cover"), TOTAL(0, "total cover")
@@ -78,6 +82,18 @@ data class BattleMap(
     fun terrainAt(c: Cell): Terrain = if (c in this) terrain[c.y * width + c.x] else Terrain.WALL
     fun lightAt(c: Cell): Light = if (c in this) light[c.y * width + c.x] else Light.DARK
     fun withTerrain(c: Cell, t: Terrain) = copy(terrain = terrain.toMutableList().also { it[c.y * width + c.x] = t })
+
+    /** Works out the light in every square from [sources]. Walls cast shadows. */
+    fun litBy(sources: List<LightSource>, ambient: Light) = copy(light = cells().map { c ->
+        sources.minOfOrNull { source ->
+            val feet = Area(source.at, 1).distanceTo(c)
+            when {
+                feet > source.dim || cover(Area(source.at, 1), Area(c, 1)) == Cover.TOTAL -> ambient
+                feet <= source.bright -> Light.BRIGHT
+                else -> minOf(ambient, Light.DIM)
+            }
+        } ?: ambient
+    })
 
     /**
      * The cover [to] has from [from]. Five lines run from the attacker's square to the target's centre and

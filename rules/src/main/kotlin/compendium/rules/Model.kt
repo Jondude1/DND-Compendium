@@ -165,6 +165,8 @@ data class Effect(
     /** Ends with its source's concentration. */
     val concentration: Boolean = false,
     val at: Cell? = null,
+    /** The slot level it was cast with, where that matters. */
+    val slot: Int = 0,
 )
 
 @Serializable

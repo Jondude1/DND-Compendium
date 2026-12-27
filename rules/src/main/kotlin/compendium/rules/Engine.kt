@@ -5,7 +5,7 @@ internal class Engine(start: FightState) {
     var s = start
         private set
     val events = ArrayList<Event>()
-    private val dice = Dice(start.diceState, start.loaded)
+    val dice = Dice(start.diceState, start.loaded)
 
     fun finish(): Outcome = Outcome(s.copy(diceState = dice.state, loaded = dice.loaded), events)
 
@@ -113,6 +113,7 @@ internal class Engine(start: FightState) {
         val enemies = s.combatants.any { it.side == Side.ENEMIES && it.standing }
         if (heroes && enemies) return
         val winner = if (heroes) Side.HEROES else Side.ENEMIES
+        s.queue.filterIsInstance<Step.Walk>().forEach { makeRoom(it.who) }
         s = s.copy(winner = winner, queue = emptyList(), prompt = null)
         log(Event.Ended(winner))
     }
@@ -130,10 +131,10 @@ internal class Engine(start: FightState) {
         val mover = s[step.who]
         val next = step.path.firstOrNull() ?: return
         val prone = Condition.PRONE in mover.conditions
-        if (!mover.canAct || (prone && !step.wasProne)) return
-        val cost = Paths.stepCost(s.map, mover.stats.size.side, mover.at, next, prone, s.passageFor(mover)) ?: return
+        if (!mover.canAct || (prone && !step.wasProne)) return makeRoom(mover.id)
+        val cost = Paths.stepCost(s.map, mover.stats.size.side, mover.at, next, prone, s.passageFor(mover)) ?: return makeRoom(mover.id)
         val safe = s.turn.safeFeet > 0
-        if (cost > s.movementLeft + s.turn.safeFeet) return
+        if (cost > s.movementLeft + s.turn.safeFeet) return makeRoom(mover.id)
         val there = Area(next, mover.stats.size.side)
         if (!safe && !s.turn.disengaged) {
             val striker = s.foesOf(mover).find { it.id !in step.asked && opportunity(it, mover, there) != null }
@@ -150,6 +151,18 @@ internal class Engine(start: FightState) {
         if (last is Event.Moved && last.who == mover.id) events[events.lastIndex] = last.copy(to = next, feet = last.feet + cost)
         else log(Event.Moved(mover.id, mover.at, next, cost))
         next(Step.Walk(step.who, step.path.drop(1), step.wasProne))
+    }
+
+    /** Someone stopped while passing through another creature's space ends in the nearest free one. */
+    fun makeRoom(id: String) {
+        val c = s[id]
+        val passage = s.passageFor(c)
+        if (c.dead || Paths.canStop(c.area, passage)) return
+        val side = c.stats.size.side
+        val free = s.map.cells().filter { cell -> Area(cell, side).let { a -> a.cells.none { s.map.terrainAt(it).solid } && Paths.canStop(a, passage) } }
+        val at = free.minWithOrNull(compareBy<Cell> { c.area.distanceTo(Area(it, side)) }.thenBy { s.map.cover(c.area, Area(it, side)) }.thenBy { it.y }.thenBy { it.x }) ?: return
+        edit(id) { copy(at = at) }
+        log(Event.Moved(id, c.at, at, 0))
     }
 
     /** The weapon [striker] would use if [mover] leaves its reach by stepping to [there], or null. */
@@ -224,7 +237,7 @@ internal class Engine(start: FightState) {
             if (i == 0 && strike.weapon && Trait.SAVAGE_ATTACKER in attacker && attacker.id !in s.turn.savaged) {
                 turn { copy(savaged = savaged + attacker.id) }
                 val a = detail(part, critical); val b = detail(part, critical)
-                (if (a.dice.sum() >= b.dice.sum()) a else b).copy(label = "Savage Attacker")
+                (if (a.dice.sum() >= b.dice.sum()) a else b).copy(label = "${strike.name}, best of two rolls")
             } else detail(part, critical)
         }.toMutableList()
         if (s.sneakAttackApplies(strike, step.roll.mode)) {
@@ -382,9 +395,44 @@ internal class Engine(start: FightState) {
         log(Event.ConcentrationEnded(id, spell))
     }
 
-    // --- filled in with spells ---
+    // --- reactions with spells ---
 
-    private fun canShield(target: Combatant) = false && target.canAct
-    private fun castShield(id: String) { edit(id) { this } }
-    private fun dart(step: Step.Dart) { s[step.target] }
+    private fun canShield(target: Combatant): Boolean {
+        val casting = target.stats.casting ?: return false
+        return Spell.SHIELD in casting.known && target.canAct && !target.reactionUsed && target.slots.any { it > 0 } && target.id !in s.turn.slotCast
+    }
+
+    private fun castShield(id: String) {
+        spendSlot(id, s[id].slots.indexOfFirst { it > 0 } + 1, Spell.SHIELD, emptyList())
+        effect(id, Effect(EffectKind.SHIELD, id, Until(id, TurnEdge.START)))
+    }
+
+    /** Pays for a spell of any level and gives the caster away, since every spell here is spoken aloud. */
+    fun spendSlot(id: String, slot: Int, spell: Spell, targets: List<String>) {
+        if (slot > 0) {
+            edit(id) { copy(slots = slots.mapIndexed { i, n -> if (i == slot - 1) n - 1 else n }) }
+            turn { copy(slotCast = slotCast + id) }
+        }
+        edit(id) { copy(hidden = null) }
+        log(Event.CastSpell(id, spell, slot, targets))
+    }
+
+    private fun dart(step: Step.Dart) {
+        val target = s[step.target]
+        if (target.dead) return
+        if (!step.asked && !target.has(EffectKind.SHIELD) && canShield(target)) {
+            // One question covers every dart aimed at the same creature.
+            s = s.copy(queue = s.queue.map { if (it is Step.Dart && it.target == step.target) it.copy(asked = true) else it })
+            next(step.copy(asked = true))
+            s = s.copy(prompt = Prompt.CastShield(target.id, step.caster, Spell.MAGIC_MISSILE.label, null))
+            return
+        }
+        if (target.has(EffectKind.SHIELD)) log(Event.Did(target.id, "stops a Magic Missile dart with Shield"))
+        else hurt(target.id, Spell.MAGIC_MISSILE.label, listOf(roll(DamagePart(DiceExpr(1, 4, 1), DamageType.FORCE))))
+    }
+
+    fun roll(part: DamagePart) = detail(part, critical = false)
+
+    fun load(rolls: List<Int>) = dice.load(rolls)
+    fun change(edit: FightState.() -> FightState) { s = s.edit() }
 }

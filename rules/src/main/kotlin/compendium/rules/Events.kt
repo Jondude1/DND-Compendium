@@ -39,6 +39,15 @@ private fun D20.text() = when (mode) {
     RollMode.DISADVANTAGE -> "$kept (worst of ${dice.joinToString()})"
 } + if (rerolledOne) " after rerolling a 1" else ""
 
+private fun DamageDetail.text(): String {
+    val rolled = when {
+        dice.isEmpty() -> "$bonus"
+        bonus == 0 -> dice.joinToString("+")
+        else -> dice.joinToString("+") + " " + signed(bonus)
+    }
+    return "$rolled ${type.label}" + if (label.isEmpty()) "" else " from $label"
+}
+
 /** The event as a plain sentence, with the math. */
 fun Event.sentence(name: (String) -> String): String = when (this) {
     is Event.Initiative -> "${name(who)} rolls initiative: ${roll.text()} ${signed(bonus)} = $total"
@@ -47,11 +56,11 @@ fun Event.sentence(name: (String) -> String): String = when (this) {
     is Event.Did -> "${name(who)} $what"
     is Event.CastSpell -> "${name(who)} casts ${spell.label}" + (if (slot > spell.level) " with a level $slot slot" else "") +
         if (targets.isEmpty()) "" else " on ${targets.groupingBy { it }.eachCount().map { (t, n) -> name(t) + if (n > 1) " x$n" else "" }.joinToString()}"
-    is Event.AttackRolled -> "${name(attacker)} attacks ${name(target)} with $name: ${roll.text()} ${signed(bonus)}" +
+    is Event.AttackRolled -> "${name(attacker)} attacks ${name(target)} with ${this.name}: ${roll.text()} ${signed(bonus)}" +
         (bless?.let { " + $it from Bless" } ?: "") + " = $total against AC $armorClass, " +
         (if (critical) "critical hit" else if (hit) "hit" else "miss") + if (reasons.isEmpty()) "" else " [${reasons.joinToString("; ")}]"
     is Event.Damaged -> "${name(who)} takes $total damage from $source (" +
-        details.joinToString { "${it.dice.joinToString("+").ifEmpty { "0" }}${if (it.bonus != 0) " ${signed(it.bonus)}" else ""} ${it.type.label}${if (it.label.isEmpty()) "" else ", ${it.label}"}" } +
+        details.joinToString("; ") { it.text() } +
         (if (halved) ", halved" else "") + "), $hpLeft HP left"
     is Event.Healed -> "${name(who)} regains $amount HP from $source, now $hpNow"
     is Event.Saved -> "${name(who)} makes a ${ability.label} save against $against: " +

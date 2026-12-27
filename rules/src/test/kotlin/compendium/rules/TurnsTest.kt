@@ -86,6 +86,17 @@ class TurnsTest {
         assertEquals(Cell(0, 2), state["a"].at)
     }
 
+    @Test fun `a creature stopped while passing through an ally ends beside them, not on top of them`() {
+        val bite = Weapon("Bite", 5, listOf(DamagePart(DiceExpr(1, 4), DamageType.PIERCING)), reach = 5, proneUpTo = Size.LARGE)
+        val map = BattleMap.parse(listOf("....", "#.##"))
+        val asking = fight(hero("a", 0, 0), hero("c", 2, 0), foe("b", 1, 1, block("b", weapons = listOf(bite))), map = map).act(Action.Move(Cell(3, 0)))
+        assertEquals(Cell(2, 0), asking["a"].at)
+        val stopped = asking.loading(18, 1).act(Action.React(true))
+        assertTrue(Condition.PRONE in stopped["a"].conditions)
+        assertEquals(Cell(1, 0), stopped["a"].at)
+        assertEquals(Cell(3, 0), asking.act(Action.React(false))["a"].at)
+    }
+
     @Test fun `standing up costs half your speed and crawling costs double`() {
         val prone = fight(hero("a", 0, 0).copy(conditions = setOf(Condition.PRONE)), foe("b", 20, 9))
         val stood = prone.act(Action.StandUp)
