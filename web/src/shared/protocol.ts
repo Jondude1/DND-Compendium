@@ -215,6 +215,12 @@ export const Welcome = z.object({
   resume: text(128),
 });
 
+/** Who the player is now, after the DM seats or unseats them. */
+export const Seated = z.object({
+  t: z.literal("you"),
+  you: z.object({ playerId: id, name: PlayerName, seat: z.object({ id, hero: shortText }).optional() }),
+});
+
 export const Denied = z.object({
   t: z.literal("denied"),
   reason: z.enum(["bad_pin", "name_taken", "kicked", "full", "closed", "version"]),
@@ -243,6 +249,7 @@ export const RelayState = z.object({
 
 export const HostMessage = z.discriminatedUnion("t", [
   Welcome,
+  Seated,
   Denied,
   Waiting,
   View,

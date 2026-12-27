@@ -66,7 +66,8 @@ link is the same; there are no `relay` frames.
    matching PIN or resume token.
 3. The host answers `welcome` (with a fresh `resume` token and, if seated, their hero) or `denied`
    (`bad_pin`, `name_taken`, `kicked`, `full`, `closed`, `version`).
-4. A player with no hero yet gets `waiting` until the DM seats them.
+4. A player with no hero yet gets `waiting` until the DM seats them. Seating or unseating sends
+   `you` with their new seat.
 5. If the same player connects again from somewhere else, the host drops the older connection.
 
 The website stores only the name and resume token, never the PIN.

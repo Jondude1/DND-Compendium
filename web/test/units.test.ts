@@ -71,6 +71,13 @@ describe("store", () => {
     expect(reduce(withPrompt, { type: "link", link: "closed" }).prompts).toEqual([]);
   });
 
+  it("updates the seat when the DM seats the player", () => {
+    let s = reduce(initialState, { type: "message", msg: { t: "waiting", text: "Soon" } });
+    s = reduce(s, { type: "message", msg: { t: "you", you: { playerId: "p1", name: "Jess", seat: { id: "seat-1", hero: "Tamsin" } } } });
+    expect(s.you?.seat?.hero).toBe("Tamsin");
+    expect(s.waiting).toBeUndefined();
+  });
+
   it("keeps the newest 200 chat lines", () => {
     let s = initialState;
     for (let i = 0; i < 250; i++) s = reduce(s, { type: "message", msg: { t: "chat", from: "a", text: `${i}`, ooc: true, at: new Date(0).toISOString() } });

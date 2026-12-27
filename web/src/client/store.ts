@@ -52,6 +52,8 @@ export function reduce(s: TableState, e: TableEvent): TableState {
       return { ...s, host: "gone" };
     case "welcome":
       return { ...s, campaign: m.campaign.name, you: m.you, resume: m.resume, denied: undefined, waiting: undefined, bye: undefined };
+    case "you":
+      return { ...s, you: m.you, waiting: m.you.seat ? undefined : s.waiting };
     case "denied":
       return { ...s, denied: { reason: m.reason, ...(m.text ? { text: m.text } : {}) } };
     case "waiting":
