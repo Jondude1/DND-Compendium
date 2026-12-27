@@ -30,6 +30,9 @@ fun MapTools(
     changed: () -> Unit,
     upright: Boolean,
     modifier: Modifier = Modifier,
+    hasPicture: Boolean = false,
+    choosePicture: (() -> Unit)? = null,
+    removePicture: (() -> Unit)? = null,
 ) {
     val buttons: @Composable () -> Unit = {
         for (t in MapTool.entries) ToolButton(t.label, t.tip, chosen = t == tool) { choose(t) }
@@ -43,6 +46,8 @@ fun MapTools(
                 sketch.shown = !sketch.shown; changed()
             }
         }
+        if (choosePicture != null) ToolButton("🖼", if (hasPicture) "Change the map picture" else "Choose a map picture", onClick = choosePicture)
+        if (hasPicture && removePicture != null) ToolButton("⊘", "Remove the map picture", onClick = removePicture)
     }
     val strip = modifier.background(Ink.Night.copy(alpha = 0.78f), RoundedCornerShape(12.dp)).padding(4.dp)
     if (upright) Column(strip, verticalArrangement = Arrangement.spacedBy(4.dp)) { buttons() }

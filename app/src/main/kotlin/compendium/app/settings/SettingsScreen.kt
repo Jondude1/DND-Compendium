@@ -32,7 +32,8 @@ fun SettingsScreen(prefs: Prefs, change: (Prefs) -> Unit, updater: Updater, onBa
     Switcher("High contrast", "Bolder token colours and outlines", look.contrast) { set(look.copy(contrast = it)) }
     Switcher("Remembered places", "Keep places you've seen on the map, dimmed", look.remembered) { set(look.copy(remembered = it)) }
     Switcher("Moving light", "Pulse the turn ring and flicker the flames", look.motion) { set(look.copy(motion = it)) }
-    Text("Press and hold on the map, then drag, to measure a distance.", style = Type.small)
+    Switcher("Map pictures", "Show a map's picture under the grid", look.pictures) { set(look.copy(pictures = it)) }
+    Text("Press and hold on the map, then drag, to measure a distance. Choose a map picture with the picture button on the map.", style = Type.small)
     Rule()
     Text("Credits", style = Type.heading)
     Text(RULES_CREDIT)
