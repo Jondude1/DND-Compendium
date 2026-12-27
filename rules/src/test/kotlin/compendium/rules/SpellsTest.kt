@@ -79,6 +79,7 @@ class SpellsTest {
         assertEquals(30, gone.movementLeft)
         state.refuses(Action.Cast(Spell.MISTY_STEP, at = Cell(1, 0)))
         state.refuses(Action.Cast(Spell.MISTY_STEP, at = Cell(7, 0)))
+        assertTrue("already" in state.refuses(Action.Cast(Spell.MISTY_STEP, at = Cell(0, 0))))
     }
 
     @Test fun `an evoker's cantrip deals half damage on a miss`() {

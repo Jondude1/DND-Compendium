@@ -72,6 +72,8 @@ data class BattleMap(
     val height: Int,
     private val terrain: List<Terrain>,
     private val light: List<Light>,
+    /** Kept so a screen can draw the flames. The light itself is already worked out in [light]. */
+    val sources: List<LightSource> = emptyList(),
 ) {
     init {
         require(terrain.size == width * height && light.size == width * height) { "Map $name is not $width by $height" }
@@ -84,7 +86,7 @@ data class BattleMap(
     fun withTerrain(c: Cell, t: Terrain) = copy(terrain = terrain.toMutableList().also { it[c.y * width + c.x] = t })
 
     /** Works out the light in every square from [sources]. Walls cast shadows. */
-    fun litBy(sources: List<LightSource>, ambient: Light) = copy(light = cells().map { c ->
+    fun litBy(sources: List<LightSource>, ambient: Light) = copy(sources = sources, light = cells().map { c ->
         sources.minOfOrNull { source ->
             val feet = Area(source.at, 1).distanceTo(c)
             when {
