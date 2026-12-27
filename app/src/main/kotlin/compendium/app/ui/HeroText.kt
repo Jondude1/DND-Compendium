@@ -5,13 +5,13 @@ import compendium.rules.Spell
 import compendium.rules.Trait
 
 /** Who a hero is, apart from the numbers. */
-class HeroText(val kind: String, val manner: String, val flaw: String)
+class HeroText(val kind: String, val manner: String, val flaw: String, val goal: String)
 
 val heroTexts = mapOf(
-    "fighter" to HeroText("Human fighter, Champion", "Steady, dry, protective", "Won't leave anyone behind, even when it's foolish"),
-    "rogue" to HeroText("Halfling rogue, Thief", "Quick, joking, curious", "Goes for the shiny thing"),
-    "cleric" to HeroText("Dwarf cleric, Life Domain", "Warm, stubborn", "Heals a friend before finishing the fight"),
-    "wizard" to HeroText("Elf wizard, Evoker", "Brilliant, impatient", "Reaches for the biggest spell"),
+    "fighter" to HeroText("Human fighter, Champion", "Steady, dry, protective", "Won't leave anyone behind, even when it's foolish", "Bring everyone home alive"),
+    "rogue" to HeroText("Halfling rogue, Thief", "Quick, joking, curious", "Goes for the shiny thing", "Walk out richer than before"),
+    "cleric" to HeroText("Dwarf cleric, Life Domain", "Warm, stubborn", "Heals a friend before finishing the fight", "Keep the others on their feet"),
+    "wizard" to HeroText("Elf wizard, Evoker", "Brilliant, impatient", "Reaches for the biggest spell", "Show what real magic can do"),
 )
 
 fun Trait.text(): Pair<String, String>? = when (this) {

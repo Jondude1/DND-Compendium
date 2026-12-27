@@ -6,7 +6,7 @@ import kotlin.test.*
 
 class TableTest {
     private fun table(dm: Seat = Seat.COMPUTER, yours: Set<String> = setOf("fighter"), seed: Long = 11, save: (SavedTable) -> Unit = {}) =
-        Table.start(Setup(dm, listOf("fighter", "rogue", "cleric", "wizard").associateWith { if (it in yours && dm == Seat.COMPUTER) Seat.YOU else Seat.COMPUTER }, seed = seed), save)
+        Table.start(Setup(dm, listOf("fighter", "rogue", "cleric", "wizard").associateWith { if (it in yours && dm == Seat.COMPUTER) Seat.YOU else Seat.COMPUTER }, seed = seed), save = save)
 
     /** Lets the computer play until you have to choose. */
     private fun Table.untilYours(who: String? = null): Table = apply {

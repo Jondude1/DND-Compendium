@@ -14,6 +14,11 @@ import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.Alignment
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -91,6 +96,11 @@ fun MapView(table: Table, modifier: Modifier = Modifier, look: MapLook = MapLook
     val camera = remember(table) { Camera() }
     // Press and hold, then drag, to measure. The ruler stays until the next tap.
     var ruler by remember(table) { mutableStateOf<Pair<Cell, Cell>?>(null) }
+    var tool by remember(table) { mutableStateOf(MapTool.MOVE) }
+    var colour by remember { mutableLongStateOf(Sketch.colours.first()) }
+    val sketch = remember(table) { Sketch() }
+    // Bumped whenever the sketch changes, so the canvas redraws.
+    var sketched by remember(table) { mutableIntStateOf(0) }
     // Read only while drawing, so the pulse redraws the canvas without recomposing the screen.
     val pulse: State<Float>? = if (look.motion) {
         rememberInfiniteTransition(label = "turn").animateFloat(0.35f, 1f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "pulse")
@@ -119,6 +129,32 @@ fun MapView(table: Table, modifier: Modifier = Modifier, look: MapLook = MapLook
                 awaitEachGesture {
                     val down = awaitFirstDown()
                     val start = camera.cellAt(down.position)
+                    fun point(p: Offset) = MapPoint((p.x - camera.origin.x) / camera.cell, (p.y - camera.origin.y) / camera.cell)
+                    // Drawing: one finger draws; a second finger cancels the mark.
+                    if (tool.draws) {
+                        sketch.begin(tool, point(down.position), colour)
+                        sketched++
+                        do {
+                            val e = awaitPointerEvent()
+                            if (e.changes.size > 1) { sketch.cancel(); sketched++; break }
+                            sketch.extend(point(e.changes.first().position))
+                            sketched++
+                            e.changes.forEach { if (it.positionChanged()) it.consume() }
+                        } while (e.changes.any { it.pressed })
+                        sketch.finish()
+                        sketched++
+                        return@awaitEachGesture
+                    }
+                    // The ruler tool measures with a plain drag, no hold needed.
+                    if (tool == MapTool.MEASURE) {
+                        ruler = start to start
+                        do {
+                            val e = awaitPointerEvent()
+                            ruler = start to camera.cellAt(e.changes.first().position)
+                            e.changes.forEach { if (it.positionChanged()) it.consume() }
+                        } while (e.changes.any { it.pressed })
+                        return@awaitEachGesture
+                    }
                     // Wait to see whether this is a press-and-hold (measure) or a tap or drag.
                     val early: PointerEvent? = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
                         var e: PointerEvent
@@ -159,7 +195,23 @@ fun MapView(table: Table, modifier: Modifier = Modifier, look: MapLook = MapLook
                     else if (mine && camera.cellAt(last) == table.destination && table.warning == null) table.confirm()
                 }
             },
-        ) { drawTable(table, camera, measurer, label, look, pulse?.value ?: 1f, ruler) }
+        ) {
+            sketched.let { } // read so drawing redraws the canvas
+            drawTable(table, camera, measurer, label, look, pulse?.value ?: 1f, ruler, sketch)
+        }
+        // Up the side on tablets and sideways phones; across the top on upright phones, clear of the dice.
+        val upright = maxWidth > maxHeight || maxWidth >= 600.dp
+        MapTools(
+            tool = tool,
+            choose = { tool = it; if (it != MapTool.MEASURE) ruler = null },
+            colour = colour,
+            pickColour = { colour = it },
+            sketch = sketch,
+            changed = { sketched++ },
+            upright = upright,
+            modifier = if (upright) Modifier.align(Alignment.CenterEnd).padding(8.dp).verticalScroll(rememberScrollState())
+            else Modifier.align(Alignment.TopCenter).padding(8.dp).horizontalScroll(rememberScrollState()),
+        )
     }
 }
 
@@ -200,6 +252,7 @@ private fun DrawScope.drawTable(
     look: MapLook,
     pulse: Float,
     ruler: Pair<Cell, Cell>?,
+    sketch: Sketch,
 ) {
     val fight = table.fight; val map = fight.map; val s = cam.cell
     fun corner(c: Cell) = Offset(cam.origin.x + c.x * s, cam.origin.y + c.y * s)
@@ -247,6 +300,30 @@ private fun DrawScope.drawTable(
         var from = corner(fight.current.at) + Offset(half, half)
         for (c in route.path) { val to = corner(c) + Offset(half, half); drawLine(Ink.Bone, from, to, s * 0.1f, StrokeCap.Round); from = to }
         drawRect(Ink.Bone, corner(route.cell), Size(half * 2, half * 2), style = Stroke(s * 0.08f))
+    }
+
+    if (sketch.shown || sketch.drawing != null) {
+        fun at(p: MapPoint) = Offset(cam.origin.x + p.x * s, cam.origin.y + p.y * s)
+        for (m in (if (sketch.shown) sketch.marks else emptyList()) + listOfNotNull(sketch.drawing)) {
+            val ink = Color(m.colour)
+            val stroke = Stroke(s * 0.08f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+            when (m.tool) {
+                MapTool.PEN -> drawPath(Path().apply { moveTo(at(m.start).x, at(m.start).y); for (p in m.points.drop(1)) lineTo(at(p).x, at(p).y) }, ink, style = stroke)
+                MapTool.LINE -> drawLine(ink, at(m.start), at(m.end), s * 0.08f, StrokeCap.Round)
+                MapTool.BOX -> {
+                    val a = at(m.start); val b = at(m.end)
+                    val tl = Offset(minOf(a.x, b.x), minOf(a.y, b.y))
+                    drawRect(ink.copy(alpha = 0.12f), tl, Size(kotlin.math.abs(a.x - b.x), kotlin.math.abs(a.y - b.y)))
+                    drawRect(ink, tl, Size(kotlin.math.abs(a.x - b.x), kotlin.math.abs(a.y - b.y)), style = stroke)
+                }
+                MapTool.CIRCLE -> {
+                    val r = m.start.distanceTo(m.end) * s
+                    drawCircle(ink.copy(alpha = 0.12f), r, at(m.start))
+                    drawCircle(ink, r, at(m.start), style = stroke)
+                }
+                else -> Unit
+            }
+        }
     }
 
     for (c in table.shown.sortedBy { !it.dead }) {

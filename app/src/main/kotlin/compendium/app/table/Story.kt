@@ -77,3 +77,13 @@ fun Table.tell(event: Event): Told? {
         is Event.Ended -> Told(if (event.winner == Side.HEROES) "The heroes win" else "The heroes are defeated", tone = if (event.winner == Side.HEROES) Tone.GOOD else Tone.BAD)
     }
 }
+
+/** What happens if a stunt with this ruling works. */
+fun Ruling.outcome(name: (String) -> String): String = when (effect) {
+    StuntEffect.ADVANTAGE -> "If it works, the next attack has advantage."
+    StuntEffect.DISADVANTAGE -> "If it works, ${name(target.orEmpty())} attacks with disadvantage until the end of its next turn."
+    StuntEffect.PRONE -> "If it works, ${name(target.orEmpty())} falls prone."
+    StuntEffect.DAMAGE -> "If it works, ${name(target.orEmpty())} takes ${damage?.dice} ${damage?.type?.label} damage."
+    StuntEffect.MOVE -> "If it works, ${name(target.orEmpty())} moves to $cell."
+    StuntEffect.TERRAIN -> "If it works, the square at $cell becomes ${when (terrain) { Terrain.OPEN -> "open ground"; Terrain.DIFFICULT -> "difficult ground"; Terrain.LOW_COVER -> "low cover"; Terrain.HIGH_COVER -> "high cover"; else -> "a wall" }}."
+}
